@@ -246,6 +246,42 @@ describe('RuntimeEngine', () => {
     assert.ok((caught as TaskExecutionError).cause instanceof Error);
     assert.ok(((caught as TaskExecutionError).cause as Error).message.includes('missing'));
   });
+  it('resolves role names to file paths before fetching knowledge', async () => {
+    class RoleRefPsm implements PsmTemplate {
+      initializeState(input: unknown): TaskState {
+        return { input, completed: [] };
+      }
+      getNextStep(state: TaskState): StepDefinition | null {
+        return (state.completed as string[]).length === 0
+          ? { name: 'det', deterministic: true, knowledgeRefs: ['norms'] }
+          : null;
+      }
+      buildPrompt(): string {
+        return 'PROMPT';
+      }
+      updateState(state: TaskState, step: string, output: unknown): void {
+        (state.completed as string[]).push(step);
+        state[`${step}Output`] = output;
+      }
+      mapOutput(state: TaskState): unknown {
+        return state;
+      }
+    }
+    const catalog = new FakeCatalog({
+      'actual/norms.txt': { content: 'NORMS-CONTENT', version: 'vn' },
+    });
+    const engine = new RuntimeEngine({ infer: async () => JSON.stringify({}) });
+    const task = {
+      name: 'roles',
+      psm: new RoleRefPsm(),
+      roleMappings: { norms: 'actual/norms.txt' },
+    };
+
+    const result = (await engine.execute(task, {}, new RuntimeContext({ catalog }))) as TaskState;
+
+    assert.strictEqual(result.detOutput, 'NORMS-CONTENT');
+  });
+
   it('throws at step execution when knowledgeRefs present but no catalog on context', async () => {
     const { engine } = buildEngine(async () => JSON.stringify({ ok: true }));
     const context = new RuntimeContext();

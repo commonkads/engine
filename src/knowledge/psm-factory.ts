@@ -1,33 +1,103 @@
+import path from 'node:path';
+
 import type { PsmTemplate } from '../core/psm-template.js';
 import type { Task } from '../core/task.js';
-import type { DomainManifest } from '../catalog/domain-manifest.js';
+import { KnowledgeModelError } from '../catalog/knowledge-model.js';
+import { TaskDefinitionError, type TaskDefinition } from '../catalog/task-definition.js';
 import {
   AssessmentWithAbstractionPsm,
-  type AssessmentWithAbstractionPsmPaths,
   CausalCoveringPsm,
-  type CausalCoveringPsmPaths,
   DataDrivenMonitoringPsm,
-  type DataDrivenMonitoringPsmPaths,
 } from './psm/index.js';
 
-function createPsmInstance(manifest: DomainManifest): PsmTemplate {
-  const paths = manifest.knowledge as unknown;
-  switch (manifest.psm) {
-    case 'assessment-with-abstraction':
-      return new AssessmentWithAbstractionPsm(paths as AssessmentWithAbstractionPsmPaths);
-    case 'causal-covering':
-      return new CausalCoveringPsm(paths as CausalCoveringPsmPaths);
-    case 'data-driven-monitoring':
-      return new DataDrivenMonitoringPsm(paths as DataDrivenMonitoringPsmPaths);
+export type BuiltInTemplateName =
+  'assessment-with-abstraction' | 'causal-covering' | 'data-driven-monitoring';
+
+type TemplateBuilder = (roleMappings: Record<string, string>) => PsmTemplate;
+
+const BUILT_IN_TEMPLATES: Record<BuiltInTemplateName, TemplateBuilder> = {
+  'assessment-with-abstraction': (rm) => new AssessmentWithAbstractionPsm(rm),
+  'causal-covering': (rm) => new CausalCoveringPsm(rm),
+  'data-driven-monitoring': (rm) => new DataDrivenMonitoringPsm(rm),
+};
+
+function isBuiltInTemplateName(name: string): name is BuiltInTemplateName {
+  return Object.hasOwn(BUILT_IN_TEMPLATES, name);
+}
+
+function resolveRef(
+  value: string,
+  imports: Record<string, string> | undefined,
+  modelRoot: string | undefined,
+): string {
+  if (!value.includes('::')) return modelRoot ? path.join(modelRoot, value) : value;
+  const sepIdx = value.indexOf('::');
+  const alias = value.slice(0, sepIdx);
+  const rest = value.slice(sepIdx + 2);
+  if (!imports || !(alias in imports)) {
+    throw new TaskDefinitionError(`Unknown import alias: ${alias}`);
+  }
+  const importedRoot = imports[alias];
+  if (!modelRoot) return path.join(importedRoot, rest);
+  return path.join(path.resolve(modelRoot, importedRoot), rest);
+}
+
+function resolveRoleMappings(
+  roleMappings: Record<string, string>,
+  imports: Record<string, string> | undefined,
+  modelRoot: string | undefined,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(roleMappings).map(([role, ref]) => [role, resolveRef(ref, imports, modelRoot)]),
+  );
+}
+
+function resolveTemplate(
+  templateName: string,
+  imports: Record<string, string> | undefined,
+  modelRoot: string | undefined,
+): string {
+  if (!templateName.includes('::')) return templateName;
+  const [alias, name] = templateName.split('::', 2);
+  if (!imports || !(alias in imports)) {
+    throw new TaskDefinitionError(`Unknown import alias in template: ${alias}`);
+  }
+  const importedRoot = imports[alias];
+  const absImportedRoot = modelRoot ? path.resolve(modelRoot, importedRoot) : importedRoot;
+  return path.join(absImportedRoot, 'templates', `${name}.yml`);
+}
+
+function detectCircularImport(imports: Record<string, string>, modelRoot: string): void {
+  const resolvedModelRoot = path.resolve(modelRoot);
+  for (const [alias, importedPath] of Object.entries(imports)) {
+    if (path.resolve(modelRoot, importedPath) === resolvedModelRoot) {
+      throw new KnowledgeModelError(
+        `Circular import: alias '${alias}' resolves to current model root`,
+      );
+    }
   }
 }
 
-/** Builds a Task from a loaded DomainManifest. */
-export function loadTaskFromManifest(manifest: DomainManifest): Task {
+/**
+ * Builds a Task from a TaskDefinition. `modelRoot` and `imports` come from the
+ * owning knowledge model; when omitted, role mappings and templates are used as written.
+ */
+export function loadTaskFromTaskDefinition(
+  def: TaskDefinition,
+  modelRoot?: string,
+  imports?: Record<string, string>,
+): Task {
+  if (modelRoot && imports) detectCircularImport(imports, modelRoot);
+  const resolvedRoleMappings = resolveRoleMappings(def.roleMappings, imports, modelRoot);
+  const resolvedTemplate = resolveTemplate(def.template, imports, modelRoot);
+  if (!isBuiltInTemplateName(resolvedTemplate)) {
+    throw new TaskDefinitionError(`Unknown template: ${resolvedTemplate}`);
+  }
   return {
-    name: manifest.task,
-    psm: createPsmInstance(manifest),
-    ...(manifest.input !== undefined && { inputSchema: manifest.input }),
-    ...(manifest.output !== undefined && { outputSchema: manifest.output }),
+    name: def.name,
+    psm: BUILT_IN_TEMPLATES[resolvedTemplate](resolvedRoleMappings),
+    roleMappings: resolvedRoleMappings,
+    ...(def.input !== undefined && { inputSchema: def.input }),
+    ...(def.output !== undefined && { outputSchema: def.output }),
   };
 }

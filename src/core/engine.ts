@@ -40,7 +40,7 @@ export class RuntimeEngine {
     const state = task.psm.initializeState(input);
     let step = task.psm.getNextStep(state);
     while (step !== null) {
-      await this.executeStep(task.psm, state, step, context);
+      await this.executeStep(task, state, step, context);
       step = task.psm.getNextStep(state);
     }
 
@@ -48,7 +48,7 @@ export class RuntimeEngine {
   }
 
   private async executeStep(
-    psm: PsmTemplate,
+    task: Task,
     state: TaskState,
     step: StepDefinition,
     context: RuntimeContext,
@@ -57,13 +57,13 @@ export class RuntimeEngine {
     context.logger?.info(`Executing step: ${step.name}`);
 
     try {
-      const { knowledgeText, knowledgeRefs } = await this.fetchKnowledge(step, context);
+      const { knowledgeText, knowledgeRefs } = await this.fetchKnowledge(step, context, task);
 
       const output = step.deterministic
         ? knowledgeText
-        : await this.infer(psm, state, step, knowledgeText, context);
+        : await this.infer(task.psm, state, step, knowledgeText, context);
 
-      psm.updateState(state, step.name, output);
+      task.psm.updateState(state, step.name, output);
 
       context.auditLog?.push({ step: step.name, deterministic: step.deterministic, knowledgeRefs });
       context.timings?.push({ step: step.name, startedAt, durationMs: Date.now() - startedAt });
@@ -75,6 +75,7 @@ export class RuntimeEngine {
   private async fetchKnowledge(
     step: StepDefinition,
     context: RuntimeContext,
+    task: Task,
   ): Promise<FetchedKnowledge> {
     const refs = step.knowledgeRefs ?? [];
     const queries = step.knowledgeSearches ?? [];
@@ -87,14 +88,15 @@ export class RuntimeEngine {
           `Step '${step.name}' requires knowledge refs but no catalog is configured in RuntimeContext`,
         );
       }
-      refResults = await Promise.all(refs.map((ref) => catalog.getModel(ref)));
+      const resolvedPaths = refs.map((role) => task.roleMappings?.[role] ?? role);
+      refResults = await Promise.all(resolvedPaths.map((path) => catalog.getModel(path)));
     }
 
     // Semantic search deferred to #18 — return empty stubs matching prior behavior.
     const searchResults = queries.map(() => ({ content: '', version: '' }));
 
     const knowledgeRefs: KnowledgeRef[] = [
-      ...refs.map((ref, i) => ({ id: ref, version: refResults[i].version })),
+      ...refs.map((role, i) => ({ id: role, version: refResults[i].version })),
       ...queries.map((query, i) => ({ id: query, version: searchResults[i].version })),
     ];
 

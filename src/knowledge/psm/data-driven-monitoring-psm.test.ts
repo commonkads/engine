@@ -32,11 +32,11 @@ function buildEngine(deviations: Array<{ name: string; severity: string; reason:
   return new RuntimeEngine(inference);
 }
 
-const paths = {
-  ontologyPath: 'ontology.txt',
-  normsPath: 'norms.txt',
-  abstractionPath: 'abstraction.txt',
-  tolerancePath: 'tolerance.txt',
+const roleMappings = {
+  ontology: 'ontology.txt',
+  norms: 'norms.txt',
+  abstraction: 'abstraction.txt',
+  tolerance: 'tolerance.txt',
 };
 
 describe('DataDrivenMonitoringPsm', () => {
@@ -46,7 +46,7 @@ describe('DataDrivenMonitoringPsm', () => {
     ]);
 
     const result = (await engine.execute(
-      { name: 'monitoring', psm: new DataDrivenMonitoringPsm(paths) },
+      { name: 'monitoring', psm: new DataDrivenMonitoringPsm(roleMappings) },
       {},
       new RuntimeContext({ catalog }),
     )) as {
@@ -66,7 +66,7 @@ describe('DataDrivenMonitoringPsm', () => {
 
     await assert.rejects(
       engine.execute(
-        { name: 'monitoring', psm: new DataDrivenMonitoringPsm(paths) },
+        { name: 'monitoring', psm: new DataDrivenMonitoringPsm(roleMappings) },
         {},
         new RuntimeContext({ catalog }),
       ),
@@ -81,7 +81,7 @@ describe('DataDrivenMonitoringPsm', () => {
     ]);
 
     const result = (await engine.execute(
-      { name: 'monitoring', psm: new DataDrivenMonitoringPsm(paths) },
+      { name: 'monitoring', psm: new DataDrivenMonitoringPsm(roleMappings) },
       {},
       new RuntimeContext({ catalog }),
     )) as {
@@ -97,7 +97,7 @@ describe('DataDrivenMonitoringPsm', () => {
     ]);
 
     const result = (await engine.execute(
-      { name: 'monitoring', psm: new DataDrivenMonitoringPsm(paths) },
+      { name: 'monitoring', psm: new DataDrivenMonitoringPsm(roleMappings) },
       {},
       new RuntimeContext({ catalog }),
     )) as {

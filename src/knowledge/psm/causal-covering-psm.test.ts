@@ -32,11 +32,11 @@ function buildEngine(hypotheses: Array<{ name: string; status: string; reason: s
   return new RuntimeEngine(inference);
 }
 
-const paths = {
-  ontologyPath: 'ontology.txt',
-  normsPath: 'norms.txt',
-  abstractionPath: 'abstraction.txt',
-  faultModelPath: 'fault-model.txt',
+const roleMappings = {
+  ontology: 'ontology.txt',
+  norms: 'norms.txt',
+  abstraction: 'abstraction.txt',
+  'fault-model': 'fault-model.txt',
 };
 
 describe('CausalCoveringPsm', () => {
@@ -47,7 +47,7 @@ describe('CausalCoveringPsm', () => {
     ]);
 
     const result = (await engine.execute(
-      { name: 'diagnosis', psm: new CausalCoveringPsm(paths) },
+      { name: 'diagnosis', psm: new CausalCoveringPsm(roleMappings) },
       {},
       new RuntimeContext({ catalog }),
     )) as {
@@ -69,7 +69,7 @@ describe('CausalCoveringPsm', () => {
 
     await assert.rejects(
       engine.execute(
-        { name: 'diagnosis', psm: new CausalCoveringPsm(paths) },
+        { name: 'diagnosis', psm: new CausalCoveringPsm(roleMappings) },
         {},
         new RuntimeContext({ catalog }),
       ),
@@ -84,7 +84,7 @@ describe('CausalCoveringPsm', () => {
     ]);
 
     const result = (await engine.execute(
-      { name: 'diagnosis', psm: new CausalCoveringPsm(paths) },
+      { name: 'diagnosis', psm: new CausalCoveringPsm(roleMappings) },
       {},
       new RuntimeContext({ catalog }),
     )) as {

@@ -4,12 +4,24 @@ All notable changes to this project are documented in this file.
 
 ## Versions
 
+- [0.5.0 — 2026-11-28](#050--2026-11-28)
 - [0.4.0 — 2026-11-27](#040--2026-11-27)
 - [0.3.0 — 2026-11-26](#030--2026-11-26)
 - [0.2.0 — 2026-11-26](#020--2026-11-26)
 - [0.1.0 — 2026-11-26](#010--2026-11-26)
 
 ---
+
+## [0.5.0] — 2026-11-28
+
+- **Breaking:** `DomainManifest` replaced by `KnowledgeModel`; `loadDomainManifest` and `loadDomainManifestFromStore` replaced by `loadKnowledgeModel` and `loadKnowledgeModelFromStore`. `domain.yml` must be renamed to `knowledge-model.yml` and migrated to the new schema
+- **Breaking:** `PsmType` renamed to `BuiltInTemplateName`
+- **Breaking:** PSM constructors take `roleMappings: Record<string, string>` instead of path-property objects. `knowledgeRefs` returns role names, resolved through `Task.roleMappings`
+- **Breaking:** `LocalCatalog.taskIds` returns task names (from `TaskDefinition.name`) instead of model IDs; use e.g. `vital-signs-assessment` instead of `vital-signs`
+- New `TaskDefinition` loaded from `task/*.yml` files (`TaskDefinitionError`, `parseTaskDefinition`, `loadTaskDefinition`, `loadTaskFromTaskDefinition`)
+- New `KnowledgeRole` and `InferenceOperationType` types; `StepDefinition.operationType` is populated by the built-in PSMs
+- `Task.roleMappings` is optional; the engine falls back to the literal ref when no mapping exists
+- `KnowledgeRef.id` in the audit log is the role name (e.g. `norms`), not the resolved path
 
 ## [0.4.0] — 2026-11-27
 

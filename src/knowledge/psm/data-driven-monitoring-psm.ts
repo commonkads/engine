@@ -1,13 +1,7 @@
 import { buildExplainInstruction, parseJsonArray } from '../../utils/index.js';
+import type { InferenceOperationType } from '../../core/inference-operation-type.js';
 import type { StepDefinition, TaskState } from '../../core/index.js';
 import { BasePsm } from './base-psm.js';
-
-export interface DataDrivenMonitoringPsmPaths {
-  ontologyPath: string;
-  normsPath: string;
-  abstractionPath: string;
-  tolerancePath: string;
-}
 
 export interface Deviation {
   name: string;
@@ -29,8 +23,8 @@ const STEP_NAMES = ['observe', 'compare', 'evaluate', 'conclude'] as const;
 export class DataDrivenMonitoringPsm extends BasePsm {
   protected readonly stepNames = STEP_NAMES;
 
-  constructor(private readonly paths: DataDrivenMonitoringPsmPaths) {
-    super();
+  constructor(roleMappings: Record<string, string>) {
+    super(roleMappings);
   }
 
   initializeState(input: unknown): TaskState {
@@ -44,11 +38,26 @@ export class DataDrivenMonitoringPsm extends BasePsm {
   protected knowledgeRefs(stepName: string): string[] | undefined {
     switch (stepName) {
       case 'compare':
-        return [this.paths.normsPath];
+        return ['norms'];
       case 'evaluate':
-        return [this.paths.ontologyPath, this.paths.abstractionPath, this.paths.tolerancePath];
+        return ['ontology', 'abstraction', 'tolerance'];
       default:
         return undefined;
+    }
+  }
+
+  protected operationTypeFor(stepName: string): InferenceOperationType {
+    switch (stepName) {
+      case 'observe':
+        return 'obtain';
+      case 'compare':
+        return 'compare';
+      case 'evaluate':
+        return 'match';
+      case 'conclude':
+        return 'select';
+      default:
+        throw new Error(`DataDrivenMonitoringPsm has no operation type for step "${stepName}"`);
     }
   }
 
