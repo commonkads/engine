@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { RuntimeContext, type RuntimeContextOptions } from '../../../../core/context.js';
 import { RuntimeEngine } from '../../../../core/engine.js';
@@ -109,11 +109,7 @@ async function assess(
   input: VitalSignsInput,
   contextOptions: RuntimeContextOptions = {},
 ): Promise<{ result: AssessmentResult; context: RuntimeContext }> {
-  const require = createRequire(import.meta.url);
-  const knowledgeRoot = join(
-    dirname(require.resolve('@commonkads/knowledge-examples/package.json')),
-    'knowledge/vital-signs',
-  );
+  const knowledgeRoot = join(fileURLToPath(new URL('.', import.meta.url)), 'knowledge');
   const { task, fileStore } = createVitalSignsAssessment(knowledgeRoot);
   const engine = new RuntimeEngine(createFakeVitalsInference(input));
   const catalog: ICatalog = {
