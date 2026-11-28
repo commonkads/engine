@@ -9,4 +9,6 @@ export interface Task {
   inputSchema?: object;
   /** JSON Schema (draft-07) for the task output. Declared for documentation; not enforced at runtime. */
   outputSchema?: object;
+  /** Maps role names used in `knowledgeRefs` to resolved file paths. */
+  roleMappings?: Record<string, string>;
 }

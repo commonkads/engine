@@ -20,14 +20,6 @@ const SKIP_PREDICATES: Record<string, SkipPredicate> = {
     c.Temperature === null || c.Temperature === undefined,
 };
 
-export interface VitalSignsAssessmentPsmPaths {
-  ontologyPath: string;
-  normsPath: string;
-  abstractionPath: string;
-  evaluationPath: string;
-  selectionPath: string;
-}
-
 /**
  * Vital signs validity Assessment PSM. Uses an illustrative, reduced
  * knowledge base - see `knowledge/health/vital-signs-assessment/norms.yml`.
@@ -38,14 +30,14 @@ export interface VitalSignsAssessmentPsmPaths {
  */
 export class VitalSignsAssessmentPsm extends AssessmentWithAbstractionPsm {
   /**
-   * `vitalsPaths.selectionPath` is not fetched here: it's prose
+   * The `selection` role is not referenced by any step: it's prose
    * documentation of the skip conditions below, not a second source of
    * truth the engine needs to join into the `specify` step's knowledge
    * text - doing so would merge two YAML/markdown documents into one
    * unparseable blob.
    */
-  constructor(private readonly vitalsPaths: VitalSignsAssessmentPsmPaths) {
-    super(vitalsPaths);
+  constructor(roleMappings: Record<string, string>) {
+    super(roleMappings);
   }
 
   protected override updateSpecify(normsFileContent: string, state: TaskState): string {

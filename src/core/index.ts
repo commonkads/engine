@@ -8,6 +8,8 @@ export type * from './step-definition.js';
 export type * from './step-timing.js';
 export type * from './task-state.js';
 export type * from './task.js';
+export type * from './inference-operation-type.js';
+export type * from './knowledge-role.js';
 export * from './errors.js';
 export * from './context.js';
 export * from './engine.js';

@@ -1,21 +1,23 @@
 import { LocalFileStore } from '../../../../catalog/local-file-store.js';
+import type { Task } from '../../../../core/task.js';
 import { VitalSignsAssessmentPsm } from './vital-signs-assessment-psm.js';
 
 export interface VitalSignsAssessmentSetup {
-  psm: VitalSignsAssessmentPsm;
+  task: Task;
   fileStore: LocalFileStore;
 }
 
-/** Wires up the Vital Signs Assessment PSM against the local knowledge base. */
+/** Wires up the Vital Signs Assessment task against the local knowledge base. */
 export function createVitalSignsAssessment(knowledgeRoot: string): VitalSignsAssessmentSetup {
-  return {
-    psm: new VitalSignsAssessmentPsm({
-      ontologyPath: 'ontology/health-domain.yml',
-      normsPath: 'health/vital-signs-assessment/norms.yml',
-      abstractionPath: 'health/vital-signs-assessment/abstraction.md',
-      evaluationPath: 'health/vital-signs-assessment/evaluation.md',
-      selectionPath: 'health/vital-signs-assessment/selection.md',
-    }),
-    fileStore: new LocalFileStore(knowledgeRoot),
+  const roleMappings = {
+    ontology: 'domain/schema.yml',
+    norms: 'inference/norms.yml',
+    abstraction: 'inference/abstraction.md',
+    evaluation: 'inference/evaluation.md',
+    selection: 'inference/selection.md',
   };
+  const psm = new VitalSignsAssessmentPsm(roleMappings);
+  const task: Task = { name: 'vital-signs-assessment', psm, roleMappings };
+  const fileStore = new LocalFileStore(knowledgeRoot);
+  return { task, fileStore };
 }

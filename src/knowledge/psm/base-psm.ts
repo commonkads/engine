@@ -1,4 +1,5 @@
 import type { PsmTemplate } from '../../core/psm-template.js';
+import type { InferenceOperationType } from '../../core/inference-operation-type.js';
 import type { StepDefinition, TaskState } from '../../core/index.js';
 
 const COMPLETED_STEPS_KEY = '_completedSteps';
@@ -13,6 +14,8 @@ const COMPLETED_STEPS_KEY = '_completedSteps';
 export abstract class BasePsm implements PsmTemplate {
   protected abstract readonly stepNames: readonly string[];
 
+  constructor(protected readonly roleMappings: Record<string, string>) {}
+
   abstract initializeState(input: unknown): TaskState;
   abstract buildPrompt(
     step: StepDefinition,
@@ -24,6 +27,7 @@ export abstract class BasePsm implements PsmTemplate {
 
   protected abstract isDeterministic(stepName: string): boolean;
   protected abstract knowledgeRefs(stepName: string, state: TaskState): string[] | undefined;
+  protected abstract operationTypeFor(stepName: string): InferenceOperationType;
   protected knowledgeSearches(_stepName: string, _state: TaskState): string[] | undefined {
     return undefined;
   }
@@ -39,6 +43,7 @@ export abstract class BasePsm implements PsmTemplate {
       deterministic: this.isDeterministic(stepName),
       knowledgeRefs: this.knowledgeRefs(stepName, state),
       knowledgeSearches: this.knowledgeSearches(stepName, state),
+      operationType: this.operationTypeFor(stepName),
     };
   }
 

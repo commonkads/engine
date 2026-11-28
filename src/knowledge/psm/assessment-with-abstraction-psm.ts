@@ -1,13 +1,7 @@
 import { buildExplainInstruction, parseJsonArray, parseJsonObject } from '../../utils/index.js';
+import type { InferenceOperationType } from '../../core/inference-operation-type.js';
 import type { StepDefinition, TaskState } from '../../core/index.js';
 import { BasePsm } from './base-psm.js';
-
-export interface AssessmentWithAbstractionPsmPaths {
-  ontologyPath: string;
-  normsPath: string;
-  abstractionPath: string;
-  evaluationPath: string;
-}
 
 export interface NormAssessment {
   name: string;
@@ -30,8 +24,8 @@ const STEP_NAMES = ['obtain', 'specify', 'abstract', 'evaluate', 'conclude'] as 
 export class AssessmentWithAbstractionPsm extends BasePsm {
   protected readonly stepNames = STEP_NAMES;
 
-  constructor(private readonly paths: AssessmentWithAbstractionPsmPaths) {
-    super();
+  constructor(roleMappings: Record<string, string>) {
+    super(roleMappings);
   }
 
   initializeState(input: unknown): TaskState {
@@ -45,13 +39,32 @@ export class AssessmentWithAbstractionPsm extends BasePsm {
   protected knowledgeRefs(stepName: string): string[] | undefined {
     switch (stepName) {
       case 'specify':
-        return [this.paths.normsPath];
+        return ['norms'];
       case 'abstract':
-        return [this.paths.abstractionPath];
+        return ['abstraction'];
       case 'evaluate':
-        return [this.paths.ontologyPath, this.paths.evaluationPath];
+        return ['ontology', 'evaluation'];
       default:
         return undefined;
+    }
+  }
+
+  protected operationTypeFor(stepName: string): InferenceOperationType {
+    switch (stepName) {
+      case 'obtain':
+        return 'obtain';
+      case 'specify':
+        return 'specify';
+      case 'abstract':
+        return 'abstract';
+      case 'evaluate':
+        return 'match';
+      case 'conclude':
+        return 'select';
+      default:
+        throw new Error(
+          `AssessmentWithAbstractionPsm has no operation type for step "${stepName}"`,
+        );
     }
   }
 

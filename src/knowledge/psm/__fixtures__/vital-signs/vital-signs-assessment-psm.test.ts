@@ -114,18 +114,14 @@ async function assess(
     dirname(require.resolve('@commonkads/knowledge-examples/package.json')),
     'knowledge/vital-signs',
   );
-  const { psm, fileStore } = createVitalSignsAssessment(knowledgeRoot);
+  const { task, fileStore } = createVitalSignsAssessment(knowledgeRoot);
   const engine = new RuntimeEngine(createFakeVitalsInference(input));
   const catalog: ICatalog = {
     getTask: () => Promise.reject(new Error('getTask not used in PSM tests')),
     getModel: (id) => fileStore.readWithVersion(id),
   };
   const context = new RuntimeContext({ ...contextOptions, catalog });
-  const result = (await engine.execute(
-    { name: 'assessment', psm },
-    input,
-    context,
-  )) as AssessmentResult;
+  const result = (await engine.execute(task, input, context)) as AssessmentResult;
   return { result, context };
 }
 

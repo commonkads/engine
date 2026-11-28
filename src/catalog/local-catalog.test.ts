@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { KnowledgeCatalogError } from './domain-manifest.js';
+import { KnowledgeCatalogError } from './knowledge-model.js';
 import { CatalogError } from './catalog-error.js';
 import { LocalCatalog } from './local-catalog.js';
 import type { FileContent } from '../core/file-content.js';
@@ -29,18 +29,35 @@ class FakeBackend implements IStorageBackend {
 
 const validCatalog = 'domains:\n  - id: vital-signs\n    name: Vital Signs\n    path: vital-signs/';
 
-const validDomain = `task: assessment
-psm: assessment-with-abstraction
-knowledge:
-  ontologyPath: vital-signs/ontology.yml
-  normsPath: vital-signs/norms.yml
-  abstractionPath: vital-signs/abstraction.yml
-  evaluationPath: vital-signs/evaluation.yml`;
+const validKnowledgeModel = `
+name: vital-signs
+`.trim();
+
+const validTaskDefinition = `
+name: vital-signs-assessment
+goal: "Test assessment."
+roles:
+  input: [case-data]
+  output: [assessment-result]
+template: assessment-with-abstraction
+role-mappings:
+  ontology: domain/schema.yml
+  norms: inference/norms.yml
+  abstraction: inference/abstraction.md
+  evaluation: inference/evaluation.md
+  selection: inference/selection.md
+`.trim();
+
+const validModelFiles = {
+  'catalog.yml': validCatalog,
+  'vital-signs/knowledge-model.yml': validKnowledgeModel,
+  'vital-signs/task/vital-signs-assessment.yml': validTaskDefinition,
+};
 
 describe('LocalCatalog.load', () => {
   it('parses a valid catalog.yml and exposes taskIds', async () => {
-    const catalog = await LocalCatalog.load(new FakeBackend({ 'catalog.yml': validCatalog }));
-    assert.deepStrictEqual(catalog.taskIds, ['vital-signs']);
+    const catalog = await LocalCatalog.load(new FakeBackend(validModelFiles));
+    assert.deepStrictEqual(catalog.taskIds, ['vital-signs-assessment']);
   });
 
   it('throws KnowledgeCatalogError when catalog.yml is missing', async () => {
@@ -59,18 +76,36 @@ describe('LocalCatalog.load', () => {
 });
 
 describe('LocalCatalog.getTask', () => {
-  it('returns a Task for a known domain ID', async () => {
+  it('returns a Task for a known task name', async () => {
     const backend = new FakeBackend({
       'catalog.yml': validCatalog,
-      'vital-signs/domain.yml': validDomain,
+      'vital-signs/knowledge-model.yml': validKnowledgeModel,
+      'vital-signs/task/vital-signs-assessment.yml': validTaskDefinition,
     });
     const catalog = await LocalCatalog.load(backend);
-    const task = await catalog.getTask('vital-signs');
-    assert.strictEqual(task.name, 'assessment');
+    const task = await catalog.getTask('vital-signs-assessment');
+    assert.strictEqual(task.name, 'vital-signs-assessment');
+  });
+
+  it('exposes the role mappings from the task definition on the returned Task', async () => {
+    const backend = new FakeBackend({
+      'catalog.yml': validCatalog,
+      'vital-signs/knowledge-model.yml': validKnowledgeModel,
+      'vital-signs/task/vital-signs-assessment.yml': validTaskDefinition,
+    });
+    const catalog = await LocalCatalog.load(backend);
+    const task = await catalog.getTask('vital-signs-assessment');
+    assert.deepStrictEqual(task.roleMappings, {
+      ontology: 'vital-signs/domain/schema.yml',
+      norms: 'vital-signs/inference/norms.yml',
+      abstraction: 'vital-signs/inference/abstraction.md',
+      evaluation: 'vital-signs/inference/evaluation.md',
+      selection: 'vital-signs/inference/selection.md',
+    });
   });
 
   it('throws CatalogError for an unknown ID', async () => {
-    const catalog = await LocalCatalog.load(new FakeBackend({ 'catalog.yml': validCatalog }));
+    const catalog = await LocalCatalog.load(new FakeBackend(validModelFiles));
     await assert.rejects(() => catalog.getTask('nonexistent'), CatalogError);
   });
 });
@@ -78,7 +113,7 @@ describe('LocalCatalog.getTask', () => {
 describe('LocalCatalog.getModel', () => {
   it('returns ModelContent for an existing path', async () => {
     const backend = new FakeBackend({
-      'catalog.yml': validCatalog,
+      ...validModelFiles,
       'vital-signs/ontology.yml': 'ONTOLOGY',
     });
     const catalog = await LocalCatalog.load(backend);
@@ -87,7 +122,7 @@ describe('LocalCatalog.getModel', () => {
   });
 
   it('propagates backend errors for a missing path', async () => {
-    const catalog = await LocalCatalog.load(new FakeBackend({ 'catalog.yml': validCatalog }));
+    const catalog = await LocalCatalog.load(new FakeBackend(validModelFiles));
     await assert.rejects(() => catalog.getModel('missing.yml'), /no such file: missing.yml/);
   });
 });

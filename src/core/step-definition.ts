@@ -1,3 +1,5 @@
+import type { InferenceOperationType } from './inference-operation-type.js';
+
 /**
  * Describes the next step a PSM wants the engine to execute: which
  * knowledge to fetch, and whether the step is deterministic (knowledge
@@ -9,4 +11,5 @@ export interface StepDefinition {
   knowledgeRefs?: string[];
   knowledgeSearches?: string[];
   inferenceId?: string;
+  operationType?: InferenceOperationType;
 }

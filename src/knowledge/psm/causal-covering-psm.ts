@@ -1,13 +1,7 @@
 import { buildExplainInstruction, parseJsonArray } from '../../utils/index.js';
+import type { InferenceOperationType } from '../../core/inference-operation-type.js';
 import type { StepDefinition, TaskState } from '../../core/index.js';
 import { BasePsm } from './base-psm.js';
-
-export interface CausalCoveringPsmPaths {
-  ontologyPath: string;
-  normsPath: string;
-  abstractionPath: string;
-  faultModelPath: string;
-}
 
 export interface Hypothesis {
   name: string;
@@ -31,8 +25,8 @@ const STEP_NAMES = ['observe', 'hypothesise', 'verify', 'conclude'] as const;
 export class CausalCoveringPsm extends BasePsm {
   protected readonly stepNames = STEP_NAMES;
 
-  constructor(private readonly paths: CausalCoveringPsmPaths) {
-    super();
+  constructor(roleMappings: Record<string, string>) {
+    super(roleMappings);
   }
 
   initializeState(input: unknown): TaskState {
@@ -46,11 +40,26 @@ export class CausalCoveringPsm extends BasePsm {
   protected knowledgeRefs(stepName: string): string[] | undefined {
     switch (stepName) {
       case 'hypothesise':
-        return [this.paths.normsPath];
+        return ['norms'];
       case 'verify':
-        return [this.paths.ontologyPath, this.paths.abstractionPath, this.paths.faultModelPath];
+        return ['ontology', 'abstraction', 'fault-model'];
       default:
         return undefined;
+    }
+  }
+
+  protected operationTypeFor(stepName: string): InferenceOperationType {
+    switch (stepName) {
+      case 'observe':
+        return 'obtain';
+      case 'hypothesise':
+        return 'specify';
+      case 'verify':
+        return 'verify';
+      case 'conclude':
+        return 'select';
+      default:
+        throw new Error(`CausalCoveringPsm has no operation type for step "${stepName}"`);
     }
   }
 
