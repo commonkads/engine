@@ -8,16 +8,16 @@ import type { ICatalog, ModelContent } from '../catalog/i-catalog.js';
 import type {
   InferenceProvider,
   InferenceOptions,
-  PsmTemplate,
-  StepDefinition,
+  Method,
+  Step,
   TaskState,
 } from '@commonkads/engine';
-import type { Task } from './types/task.js';
+import type { TaskConfig } from './task.js';
 
 class FakeCatalog implements ICatalog {
   constructor(private readonly models: Record<string, ModelContent> = {}) {}
 
-  async getTask(_id: string): Promise<Task> {
+  async getTask(_id: string): Promise<TaskConfig> {
     throw new Error('getTask not used in engine tests');
   }
 
@@ -29,33 +29,28 @@ class FakeCatalog implements ICatalog {
 }
 
 /** Two-step PSM: a deterministic "det" step, then a non-deterministic "llm" step. */
-class FakePsm implements PsmTemplate {
+class FakePsm implements Method {
   initializeState(input: unknown): TaskState {
     return { input, completed: [] };
   }
 
-  getNextStep(state: TaskState): StepDefinition | null {
+  getNextStep(state: TaskState): Step | null {
     const completed = state.completed as string[];
     if (completed.length === 0) {
-      return { name: 'det', deterministic: true, knowledgeRefs: ['a.txt'] };
+      return { name: 'det', deterministic: true, inputRoles: ['a.txt'] };
     }
     if (completed.length === 1) {
       return {
         name: 'llm',
         deterministic: false,
-        knowledgeRefs: ['b.txt'],
+        inputRoles: ['b.txt'],
         knowledgeSearches: ['q1'],
       };
     }
     return null;
   }
 
-  buildPrompt(
-    step: StepDefinition,
-    _state: TaskState,
-    knowledgeText: string,
-    _explain: boolean,
-  ): string {
+  buildPrompt(step: Step, _state: TaskState, knowledgeText: string, _explain: boolean): string {
     return `PROMPT[${step.name}]:${knowledgeText}`;
   }
 
@@ -167,17 +162,17 @@ describe('RuntimeEngine', () => {
     assert.ok((caught as TaskExecutionError).cause instanceof Error);
   });
 
-  it('routes a step with inferenceId to the named provider, not the default', async () => {
+  it('routes a step with id to the named provider, not the default', async () => {
     let defaultCalled = false;
     let namedCalled = false;
 
-    class SingleStepPsm implements PsmTemplate {
+    class SingleStepPsm implements Method {
       initializeState(input: unknown): TaskState {
         return { input, completed: [] };
       }
-      getNextStep(state: TaskState): StepDefinition | null {
+      getNextStep(state: TaskState): Step | null {
         return (state.completed as string[]).length === 0
-          ? { name: 'named', deterministic: false, inferenceId: 'fast' }
+          ? { name: 'named', deterministic: false, id: 'fast' }
           : null;
       }
       buildPrompt(): string {
@@ -212,14 +207,14 @@ describe('RuntimeEngine', () => {
     assert.strictEqual(namedCalled, true);
   });
 
-  it('throws TaskExecutionError when step inferenceId is not registered', async () => {
-    class MissingIdPsm implements PsmTemplate {
+  it('throws TaskExecutionError when step id is not registered', async () => {
+    class MissingIdPsm implements Method {
       initializeState(input: unknown): TaskState {
         return { input, completed: [] };
       }
-      getNextStep(state: TaskState): StepDefinition | null {
+      getNextStep(state: TaskState): Step | null {
         return (state.completed as string[]).length === 0
-          ? { name: 'bad', deterministic: false, inferenceId: 'missing' }
+          ? { name: 'bad', deterministic: false, id: 'missing' }
           : null;
       }
       buildPrompt(): string {
@@ -247,13 +242,13 @@ describe('RuntimeEngine', () => {
     assert.ok(((caught as TaskExecutionError).cause as Error).message.includes('missing'));
   });
   it('resolves role names to file paths before fetching knowledge', async () => {
-    class RoleRefPsm implements PsmTemplate {
+    class RoleRefPsm implements Method {
       initializeState(input: unknown): TaskState {
         return { input, completed: [] };
       }
-      getNextStep(state: TaskState): StepDefinition | null {
+      getNextStep(state: TaskState): Step | null {
         return (state.completed as string[]).length === 0
-          ? { name: 'det', deterministic: true, knowledgeRefs: ['norms'] }
+          ? { name: 'det', deterministic: true, inputRoles: ['norms'] }
           : null;
       }
       buildPrompt(): string {
@@ -282,7 +277,7 @@ describe('RuntimeEngine', () => {
     assert.strictEqual(result.detOutput, 'NORMS-CONTENT');
   });
 
-  it('throws at step execution when knowledgeRefs present but no catalog on context', async () => {
+  it('throws at step execution when inputRoles present but no catalog on context', async () => {
     const { engine } = buildEngine(async () => JSON.stringify({ ok: true }));
     const context = new RuntimeContext();
 

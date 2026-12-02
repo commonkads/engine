@@ -1,6 +1,7 @@
 import { buildExplainInstruction, parseJsonArray } from '../../utils/index.js';
-import type { InferenceOperationType } from '../../core/inference-operation-type.js';
-import type { StepDefinition, TaskState } from '../../core/index.js';
+import type { InferenceType } from '../../lang/inference-type.js';
+import type { TaskState } from '../../lang/task-state.js';
+import type { Step } from '../../core/step.js';
 import { BasePsm } from './base-psm.js';
 
 export interface Hypothesis {
@@ -37,7 +38,7 @@ export class CausalCoveringPsm extends BasePsm {
     return stepName !== 'verify';
   }
 
-  protected knowledgeRefs(stepName: string): string[] | undefined {
+  protected inputRoles(stepName: string): string[] | undefined {
     switch (stepName) {
       case 'hypothesise':
         return ['norms'];
@@ -48,7 +49,7 @@ export class CausalCoveringPsm extends BasePsm {
     }
   }
 
-  protected operationTypeFor(stepName: string): InferenceOperationType {
+  protected operationTypeFor(stepName: string): InferenceType {
     switch (stepName) {
       case 'observe':
         return 'obtain';
@@ -120,12 +121,7 @@ export class CausalCoveringPsm extends BasePsm {
     };
   }
 
-  buildPrompt(
-    step: StepDefinition,
-    state: TaskState,
-    knowledgeText: string,
-    explain: boolean,
-  ): string {
+  buildPrompt(step: Step, state: TaskState, knowledgeText: string, explain: boolean): string {
     if (step.name !== 'verify') {
       throw new Error(`CausalCoveringPsm has no prompt for non-deterministic step "${step.name}"`);
     }

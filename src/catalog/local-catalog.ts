@@ -1,4 +1,4 @@
-import type { Task } from '../core/task.js';
+import type { TaskConfig } from '../core/task.js';
 import { loadTaskFromTaskDefinition } from '../knowledge/psm-factory.js';
 import { CatalogError } from './catalog-error.js';
 import {
@@ -9,13 +9,14 @@ import {
 } from './knowledge-model.js';
 import type { ICatalog, ModelContent } from './i-catalog.js';
 import type { IStorageBackend } from './i-storage-backend.js';
-import { parseTaskDefinition, type TaskDefinition } from './task-definition.js';
+import type { Task } from '../lang/task.js';
+import { parseTaskDefinition } from './task-loader.js';
 
 const TASK_LAYER_DIR = 'task';
 const TASK_FILE_EXTENSION = '.yml';
 
 interface TaskEntry {
-  def: TaskDefinition;
+  def: Task;
   modelPath: string;
   imports: Record<string, string> | undefined;
 }
@@ -75,7 +76,7 @@ export class LocalCatalog implements ICatalog {
     return new LocalCatalog(backend, tasks);
   }
 
-  async getTask(taskName: string): Promise<Task> {
+  async getTask(taskName: string): Promise<TaskConfig> {
     const entry = this.tasks.get(taskName);
     if (!entry) {
       throw new CatalogError(`Task not found: ${taskName}`);

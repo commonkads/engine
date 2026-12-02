@@ -1,4 +1,4 @@
-import type { Task } from '../core/task.js';
+import type { TaskConfig } from '../core/task.js';
 import { CatalogError } from './catalog-error.js';
 import type { ICatalog, ModelContent } from './i-catalog.js';
 
@@ -20,7 +20,7 @@ export class CompositeCatalog implements ICatalog {
     this.children = children;
   }
 
-  async getTask(id: string): Promise<Task> {
+  async getTask(id: string): Promise<TaskConfig> {
     for (const child of this.children) {
       try {
         return await child.getTask(id);

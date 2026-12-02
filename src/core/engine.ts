@@ -5,11 +5,11 @@ import { parseJsonValue, unwrapExplanation } from '../utils/index.js';
 import type { RuntimeContext } from './context.js';
 import { TaskExecutionError, TaskInputValidationError } from './errors.js';
 import type { InferenceProvider } from './inference-provider.js';
-import type { PsmTemplate } from './psm-template.js';
+import type { Method } from '../lang/method.js';
 import type { KnowledgeRef } from './knowledge-ref.js';
-import type { StepDefinition } from './step-definition.js';
-import type { TaskState } from './task-state.js';
-import type { Task } from './task.js';
+import type { Step } from './step.js';
+import type { TaskState } from '../lang/task-state.js';
+import type { TaskConfig } from './task.js';
 
 interface FetchedKnowledge {
   knowledgeText: string;
@@ -25,7 +25,7 @@ export class RuntimeEngine {
   }
 
   async execute<TInput = unknown, TOutput = unknown>(
-    task: Task,
+    task: TaskConfig,
     input: TInput,
     context: RuntimeContext,
   ): Promise<TOutput> {
@@ -48,9 +48,9 @@ export class RuntimeEngine {
   }
 
   private async executeStep(
-    task: Task,
+    task: TaskConfig,
     state: TaskState,
-    step: StepDefinition,
+    step: Step,
     context: RuntimeContext,
   ): Promise<void> {
     const startedAt = Date.now();
@@ -73,11 +73,11 @@ export class RuntimeEngine {
   }
 
   private async fetchKnowledge(
-    step: StepDefinition,
+    step: Step,
     context: RuntimeContext,
-    task: Task,
+    task: TaskConfig,
   ): Promise<FetchedKnowledge> {
-    const refs = step.knowledgeRefs ?? [];
+    const refs = step.inputRoles ?? [];
     const queries = step.knowledgeSearches ?? [];
     const catalog = context.catalog;
 
@@ -109,14 +109,14 @@ export class RuntimeEngine {
   }
 
   private async infer(
-    psm: PsmTemplate,
+    psm: Method,
     state: TaskState,
-    step: StepDefinition,
+    step: Step,
     knowledgeText: string,
     context: RuntimeContext,
   ): Promise<unknown> {
     const prompt = psm.buildPrompt(step, state, knowledgeText, context.explain);
-    const id = step.inferenceId ?? 'default';
+    const id = step.id ?? 'default';
     const provider = this.inferences[id];
     if (!provider) {
       throw new Error(`No inference provider registered for id '${id}'.`);

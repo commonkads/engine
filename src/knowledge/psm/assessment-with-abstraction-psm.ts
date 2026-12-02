@@ -1,6 +1,7 @@
 import { buildExplainInstruction, parseJsonArray, parseJsonObject } from '../../utils/index.js';
-import type { InferenceOperationType } from '../../core/inference-operation-type.js';
-import type { StepDefinition, TaskState } from '../../core/index.js';
+import type { InferenceType } from '../../lang/inference-type.js';
+import type { TaskState } from '../../lang/task-state.js';
+import type { Step } from '../../core/step.js';
 import { BasePsm } from './base-psm.js';
 
 export interface NormAssessment {
@@ -36,7 +37,7 @@ export class AssessmentWithAbstractionPsm extends BasePsm {
     return stepName !== 'abstract' && stepName !== 'evaluate';
   }
 
-  protected knowledgeRefs(stepName: string): string[] | undefined {
+  protected inputRoles(stepName: string): string[] | undefined {
     switch (stepName) {
       case 'specify':
         return ['norms'];
@@ -49,7 +50,7 @@ export class AssessmentWithAbstractionPsm extends BasePsm {
     }
   }
 
-  protected operationTypeFor(stepName: string): InferenceOperationType {
+  protected operationTypeFor(stepName: string): InferenceType {
     switch (stepName) {
       case 'obtain':
         return 'obtain';
@@ -133,12 +134,7 @@ export class AssessmentWithAbstractionPsm extends BasePsm {
     };
   }
 
-  buildPrompt(
-    step: StepDefinition,
-    state: TaskState,
-    knowledgeText: string,
-    explain: boolean,
-  ): string {
+  buildPrompt(step: Step, state: TaskState, knowledgeText: string, explain: boolean): string {
     const caseDataJson = JSON.stringify(state.caseData ?? state.rawInput, null, 2);
     const explainInstruction = buildExplainInstruction(explain);
 

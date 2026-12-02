@@ -2,15 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 
-export interface TaskDefinition {
-  name: string;
-  goal: string;
-  roles: { input: string[]; output: string[] };
-  template: string;
-  roleMappings: Record<string, string>;
-  input?: object;
-  output?: object;
-}
+import type { Task } from '../lang/task.js';
 
 export class TaskDefinitionError extends Error {
   constructor(message: string) {
@@ -68,7 +60,7 @@ function requireStringRecord(
 }
 
 /** Parses and validates a task definition from YAML text. `sourcePath` is used only in error messages. */
-export function parseTaskDefinition(raw: string, sourcePath: string): TaskDefinition {
+export function parseTaskDefinition(raw: string, sourcePath: string): Task {
   let parsed: unknown;
   try {
     parsed = parseYaml(raw);
@@ -105,7 +97,7 @@ export function parseTaskDefinition(raw: string, sourcePath: string): TaskDefini
 }
 
 /** Reads and validates a task definition YAML file from the local filesystem. */
-export function loadTaskDefinition(taskPath: string): TaskDefinition {
+export function loadTaskDefinition(taskPath: string): Task {
   let raw: string;
   try {
     raw = readFileSync(taskPath, 'utf-8');

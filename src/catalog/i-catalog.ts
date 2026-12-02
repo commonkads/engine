@@ -1,4 +1,4 @@
-import type { Task } from '../core/task.js';
+import type { TaskConfig } from '../core/task.js';
 
 /** Content and version of a resolved knowledge model. */
 export interface ModelContent {
@@ -8,6 +8,6 @@ export interface ModelContent {
 
 /** Single entry point for resolving knowledge models and tasks by stable ID. */
 export interface ICatalog {
-  getTask(id: string): Promise<Task>;
+  getTask(id: string): Promise<TaskConfig>;
   getModel(id: string): Promise<ModelContent>;
 }
