@@ -3,7 +3,7 @@ export type * from './i-storage-backend.js';
 export type * from './i-knowledge-store.js';
 export * from './catalog-error.js';
 export * from './knowledge-model.js';
-export * from './task-definition.js';
+export * from './task-loader.js';
 export * from './local-catalog.js';
 export * from './composite-catalog.js';
 export * from './local-file-store.js';

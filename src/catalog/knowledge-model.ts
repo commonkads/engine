@@ -3,39 +3,22 @@ import { join } from 'node:path';
 
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 
+import type { CatalogEntry, KnowledgeCatalog, KnowledgeModel } from '../lang/knowledge-model.js';
+
 import type { IStorageBackend } from './i-storage-backend.js';
+
+export type { CatalogEntry, KnowledgeCatalog, KnowledgeModel };
 
 const MODEL_FILE_NAME = 'knowledge-model.yml';
 const CATALOG_FILE_NAME = 'catalog.yml';
 const TASK_LAYER_DIR = 'task';
 const TASK_FILE_EXTENSION = '.yml';
 
-export interface KnowledgeModel {
-  name: string;
-  imports?: Record<string, string>;
-  layers?: {
-    domain?: string | string[];
-    inference?: string | string[];
-    task?: string | string[];
-  };
-}
-
 export class KnowledgeModelError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'KnowledgeModelError';
   }
-}
-
-export interface CatalogEntry {
-  id: string;
-  name: string;
-  /** Path relative to the storage backend root where the model's files live. */
-  path: string;
-}
-
-export interface KnowledgeCatalog {
-  domains: CatalogEntry[];
 }
 
 export class KnowledgeCatalogError extends Error {

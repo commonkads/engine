@@ -1,6 +1,6 @@
 import { parse as parseYaml } from 'yaml';
 
-import type { TaskState } from '../../../../core/index.js';
+import type { TaskState } from '../../../../lang/task-state.js';
 import { AssessmentWithAbstractionPsm } from '../../../index.js';
 import type { VitalSignsInput, VitalSignsNorm } from './types.js';
 

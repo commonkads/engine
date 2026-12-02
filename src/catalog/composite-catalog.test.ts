@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { CatalogError } from './catalog-error.js';
 import { CompositeCatalog } from './composite-catalog.js';
 import type { ICatalog, ModelContent } from './i-catalog.js';
-import type { PsmTemplate } from '../core/psm-template.js';
-import type { Task } from '../core/task.js';
+import type { Method } from '../lang/method.js';
+import type { TaskConfig } from '../core/task.js';
 
 class FakeCatalog implements ICatalog {
   readonly taskIds: ReadonlyArray<string>;
@@ -13,12 +13,12 @@ class FakeCatalog implements ICatalog {
   constructor(
     taskIds: string[],
     private readonly models: Record<string, ModelContent> = {},
-    private readonly tasks: Record<string, Task> = {},
+    private readonly tasks: Record<string, TaskConfig> = {},
   ) {
     this.taskIds = taskIds;
   }
 
-  async getTask(id: string): Promise<Task> {
+  async getTask(id: string): Promise<TaskConfig> {
     const t = this.tasks[id];
     if (!t) throw new CatalogError(`task not found: ${id}`);
     return t;
@@ -31,8 +31,8 @@ class FakeCatalog implements ICatalog {
   }
 }
 
-function stubTask(name: string): Task {
-  return { name, psm: null as unknown as PsmTemplate };
+function stubTask(name: string): TaskConfig {
+  return { name, psm: null as unknown as Method };
 }
 
 describe('CompositeCatalog constructor', () => {

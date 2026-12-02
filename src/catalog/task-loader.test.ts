@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { loadTaskDefinition, parseTaskDefinition, TaskDefinitionError } from './task-definition.js';
+import { loadTaskDefinition, parseTaskDefinition, TaskDefinitionError } from './task-loader.js';
 
 const VALID_YAML = `
 name: vital-signs-assessment

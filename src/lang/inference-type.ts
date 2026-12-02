@@ -1,4 +1,4 @@
-export type InferenceOperationType =
+export type InferenceType =
   | 'abstract'
   | 'select'
   | 'match'

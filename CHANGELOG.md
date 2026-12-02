@@ -4,11 +4,29 @@ All notable changes to this project are documented in this file.
 
 ## Versions
 
+- [0.6.0 — 2026-12-02](#060--2026-12-02)
 - [0.5.0 — 2026-11-28](#050--2026-11-28)
 - [0.4.0 — 2026-11-27](#040--2026-11-27)
 - [0.3.0 — 2026-11-26](#030--2026-11-26)
 - [0.2.0 — 2026-11-26](#020--2026-11-26)
 - [0.1.0 — 2026-11-26](#010--2026-11-26)
+
+---
+
+## [0.6.0] — 2026-12-02
+
+- **Breaking:** `PsmTemplate` renamed to `Method` (now in `src/lang/`); update all `implements PsmTemplate` declarations and imports
+- **Breaking:** `StepDefinition` split: CML fields (`name`, `operationType`, `id`, `inputRoles`, `outputRoles`) are on the new `Inference` type; engine fields (`deterministic`, `knowledgeSearches`) are on `Step extends Inference`. PSM subclasses use `Step` where they previously used `StepDefinition`
+- **Breaking:** `knowledgeRefs` on `StepDefinition` renamed to `inputRoles` on `Inference`
+- **Breaking:** `inferenceId` on `StepDefinition` renamed to `id` on `Inference`
+- **Breaking:** `InferenceOperationType` renamed to `InferenceType`
+- **Breaking:** `Task` (the wired runtime record) renamed to `TaskConfig`; the new `Task` is the YAML spec type (previously `TaskDefinition`)
+- **Breaking:** `TaskDefinition` renamed to `Task`; `task-definition.ts` renamed to `task-loader.ts`
+- `KnowledgeRole` and `TaskState` moved from `src/core/` to `src/lang/`; still exported from `@commonkads/engine`
+- New `src/lang/` layer for pure CML type definitions; all types in it are exported from the package root
+- `outputRoles?: string[]` added to `Inference` as declared metadata (no engine wiring yet)
+
+[Full change log →](docs/specs/features/lang-layer/07-changes.md)
 
 ---
 

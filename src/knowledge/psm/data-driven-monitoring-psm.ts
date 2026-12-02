@@ -1,6 +1,7 @@
 import { buildExplainInstruction, parseJsonArray } from '../../utils/index.js';
-import type { InferenceOperationType } from '../../core/inference-operation-type.js';
-import type { StepDefinition, TaskState } from '../../core/index.js';
+import type { InferenceType } from '../../lang/inference-type.js';
+import type { TaskState } from '../../lang/task-state.js';
+import type { Step } from '../../core/step.js';
 import { BasePsm } from './base-psm.js';
 
 export interface Deviation {
@@ -35,7 +36,7 @@ export class DataDrivenMonitoringPsm extends BasePsm {
     return stepName !== 'evaluate';
   }
 
-  protected knowledgeRefs(stepName: string): string[] | undefined {
+  protected inputRoles(stepName: string): string[] | undefined {
     switch (stepName) {
       case 'compare':
         return ['norms'];
@@ -46,7 +47,7 @@ export class DataDrivenMonitoringPsm extends BasePsm {
     }
   }
 
-  protected operationTypeFor(stepName: string): InferenceOperationType {
+  protected operationTypeFor(stepName: string): InferenceType {
     switch (stepName) {
       case 'observe':
         return 'obtain';
@@ -110,12 +111,7 @@ export class DataDrivenMonitoringPsm extends BasePsm {
     return { verdict, deviations };
   }
 
-  buildPrompt(
-    step: StepDefinition,
-    state: TaskState,
-    knowledgeText: string,
-    explain: boolean,
-  ): string {
+  buildPrompt(step: Step, state: TaskState, knowledgeText: string, explain: boolean): string {
     if (step.name !== 'evaluate') {
       throw new Error(
         `DataDrivenMonitoringPsm has no prompt for non-deterministic step "${step.name}"`,

@@ -14,13 +14,13 @@ The engine exposes four seams that isolate it from every infrastructure choice:
 | `ICatalog` | Knowledge model and task retrieval — `getTask`, `getModel` |
 | `IStorageBackend` | File-based storage primitive — `read`, `readWithVersion`, `list` |
 | `IKnowledgeStore` | Reference and semantic knowledge retrieval — `get`, `search` |
-| `PsmTemplate` | PSM template contract — `initializeState`, `getNextStep`, `buildPrompt`, `updateState`, `mapOutput` |
+| `Method` | CML problem-solving method contract — `initializeState`, `getNextStep`, `buildPrompt`, `updateState`, `mapOutput` |
 
 Any implementation of each interface can be substituted without touching engine or PSM code.
 
 ## REQ-1a — Catalog Layer
 
-The engine resolves knowledge models through an `ICatalog` interface. `RuntimeContext.catalog?: ICatalog` is optional for backward compatibility; the engine throws at step execution if `knowledgeRefs` are present and no catalog is wired. The catalog layer lives in `src/catalog/`.
+The engine resolves knowledge models through an `ICatalog` interface. `RuntimeContext.catalog?: ICatalog` is optional for backward compatibility; the engine throws at step execution if `inputRoles` are present and no catalog is wired. The catalog layer lives in `src/catalog/`.
 
 ## REQ-1b — Composite and Local Catalog
 
@@ -31,8 +31,8 @@ The engine resolves knowledge models through an `ICatalog` interface. `RuntimeCo
 `RuntimeEngine.execute(psm, input, context)` drives every domain through the same loop:
 
 1. `psm.initializeState(input)` → initial `TaskState`
-2. While `psm.getNextStep(state)` returns a `StepDefinition`:
-   - Fetch `knowledgeRefs` via `context.catalog.getModel(ref)`, in parallel. `knowledgeSearches` returns empty stubs until semantic search is wired (#18).
+2. While `psm.getNextStep(state)` returns a `Step`:
+   - Fetch `inputRoles` via `context.catalog.getModel(ref)`, in parallel. `knowledgeSearches` returns empty stubs until semantic search is wired (#18).
    - If `deterministic`: pass knowledge text to `psm.updateState` directly
    - Otherwise: call `psm.buildPrompt`, send to `InferenceProvider.infer`, unwrap explain wrapper if active, then call `psm.updateState`
 3. `psm.mapOutput(state)` → final result

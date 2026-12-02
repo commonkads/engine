@@ -1,9 +1,9 @@
 import { LocalFileStore } from '../../../../catalog/local-file-store.js';
-import type { Task } from '../../../../core/task.js';
+import type { TaskConfig } from '../../../../core/task.js';
 import { VitalSignsAssessmentPsm } from './vital-signs-assessment-psm.js';
 
 export interface VitalSignsAssessmentSetup {
-  task: Task;
+  task: TaskConfig;
   fileStore: LocalFileStore;
 }
 
@@ -17,7 +17,7 @@ export function createVitalSignsAssessment(knowledgeRoot: string): VitalSignsAss
     selection: 'inference/selection.md',
   };
   const psm = new VitalSignsAssessmentPsm(roleMappings);
-  const task: Task = { name: 'vital-signs-assessment', psm, roleMappings };
+  const task: TaskConfig = { name: 'vital-signs-assessment', psm, roleMappings };
   const fileStore = new LocalFileStore(knowledgeRoot);
   return { task, fileStore };
 }

@@ -1,9 +1,9 @@
 import path from 'node:path';
 
-import type { PsmTemplate } from '../core/psm-template.js';
-import type { Task } from '../core/task.js';
+import type { Task } from '../lang/task.js';
+import type { TaskConfig } from '../core/task.js';
 import { KnowledgeModelError } from '../catalog/knowledge-model.js';
-import { TaskDefinitionError, type TaskDefinition } from '../catalog/task-definition.js';
+import { TaskDefinitionError } from '../catalog/task-loader.js';
 import {
   AssessmentWithAbstractionPsm,
   CausalCoveringPsm,
@@ -13,7 +13,7 @@ import {
 export type BuiltInTemplateName =
   'assessment-with-abstraction' | 'causal-covering' | 'data-driven-monitoring';
 
-type TemplateBuilder = (roleMappings: Record<string, string>) => PsmTemplate;
+type TemplateBuilder = (roleMappings: Record<string, string>) => TaskConfig['psm'];
 
 const BUILT_IN_TEMPLATES: Record<BuiltInTemplateName, TemplateBuilder> = {
   'assessment-with-abstraction': (rm) => new AssessmentWithAbstractionPsm(rm),
@@ -79,14 +79,14 @@ function detectCircularImport(imports: Record<string, string>, modelRoot: string
 }
 
 /**
- * Builds a Task from a TaskDefinition. `modelRoot` and `imports` come from the
+ * Builds a TaskConfig from a Task. `modelRoot` and `imports` come from the
  * owning knowledge model; when omitted, role mappings and templates are used as written.
  */
 export function loadTaskFromTaskDefinition(
-  def: TaskDefinition,
+  def: Task,
   modelRoot?: string,
   imports?: Record<string, string>,
-): Task {
+): TaskConfig {
   if (modelRoot && imports) detectCircularImport(imports, modelRoot);
   const resolvedRoleMappings = resolveRoleMappings(def.roleMappings, imports, modelRoot);
   const resolvedTemplate = resolveTemplate(def.template, imports, modelRoot);

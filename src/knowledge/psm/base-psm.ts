@@ -1,6 +1,6 @@
-import type { PsmTemplate } from '../../core/psm-template.js';
-import type { InferenceOperationType } from '../../core/inference-operation-type.js';
-import type { StepDefinition, TaskState } from '../../core/index.js';
+import type { InferenceType } from '../../lang/inference-type.js';
+import type { TaskState } from '../../lang/task-state.js';
+import type { Step } from '../../core/step.js';
 
 const COMPLETED_STEPS_KEY = '_completedSteps';
 
@@ -11,14 +11,14 @@ const COMPLETED_STEPS_KEY = '_completedSteps';
  * to describe each step's knowledge requirements and how to fold its
  * output back into state.
  */
-export abstract class BasePsm implements PsmTemplate {
+export abstract class BasePsm {
   protected abstract readonly stepNames: readonly string[];
 
   constructor(protected readonly roleMappings: Record<string, string>) {}
 
   abstract initializeState(input: unknown): TaskState;
   abstract buildPrompt(
-    step: StepDefinition,
+    step: Step,
     state: TaskState,
     knowledgeText: string,
     explain: boolean,
@@ -26,14 +26,14 @@ export abstract class BasePsm implements PsmTemplate {
   abstract mapOutput(state: TaskState): unknown;
 
   protected abstract isDeterministic(stepName: string): boolean;
-  protected abstract knowledgeRefs(stepName: string, state: TaskState): string[] | undefined;
-  protected abstract operationTypeFor(stepName: string): InferenceOperationType;
+  protected abstract inputRoles(stepName: string, state: TaskState): string[] | undefined;
+  protected abstract operationTypeFor(stepName: string): InferenceType;
   protected knowledgeSearches(_stepName: string, _state: TaskState): string[] | undefined {
     return undefined;
   }
   protected abstract applyStep(state: TaskState, stepName: string, output: unknown): void;
 
-  getNextStep(state: TaskState): StepDefinition | null {
+  getNextStep(state: TaskState): Step | null {
     const stepName = this.stepNames[this.completedSteps(state).length];
     if (stepName === undefined) {
       return null;
@@ -41,7 +41,7 @@ export abstract class BasePsm implements PsmTemplate {
     return {
       name: stepName,
       deterministic: this.isDeterministic(stepName),
-      knowledgeRefs: this.knowledgeRefs(stepName, state),
+      inputRoles: this.inputRoles(stepName, state),
       knowledgeSearches: this.knowledgeSearches(stepName, state),
       operationType: this.operationTypeFor(stepName),
     };

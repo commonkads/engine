@@ -4,7 +4,7 @@ import type { AuditLogEntry } from './audit-log-entry.js';
 import type { StepTiming } from './step-timing.js';
 
 export interface RuntimeContextOptions {
-  /** Resolves knowledge models referenced by `step.knowledgeRefs`. Required when any step declares refs. */
+  /** Resolves knowledge models referenced by `step.inputRoles`. Required when any step declares refs. */
   catalog?: ICatalog;
   logger?: ILogger;
   /** When true, the engine requests {result, _explanation} wrappers from the LLM (REQ-11). */
