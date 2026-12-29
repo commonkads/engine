@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Versions
 
+- [0.7.0 — 2026-12-29](#070--2026-12-29)
 - [0.6.0 — 2026-12-02](#060--2026-12-02)
 - [0.5.0 — 2026-11-28](#050--2026-11-28)
 - [0.4.0 — 2026-11-27](#040--2026-11-27)
@@ -12,6 +13,16 @@ All notable changes to this project are documented in this file.
 - [0.1.0 — 2026-11-26](#010--2026-11-26)
 
 ---
+
+## [0.7.0] — 2026-12-29
+
+- **Breaking:** `Method.buildPrompt` takes a new last parameter, `inputs: Record<string, unknown>`, holding the values routed for the step's `dynamicInputRoles`; update custom PSM implementations
+- New `dynamicInputRoles` on `Inference`: `TaskState` keys the engine routes into `buildPrompt` before a step runs; a missing value fails the step
+- `outputRoles` is now enforced: after a step's state update, every declared output role must be present in `TaskState`, otherwise the step fails with `TaskExecutionError` naming the missing roles
+- Built-in PSMs declare their roles and read prompt data from `inputs`; behavior is otherwise unchanged
+- Behavior change: an `undefined` task input now fails the `obtain`/`observe` step of the built-in PSMs, because their declared output is `undefined`
+
+[Full change log →](docs/specs/features/wire-output-roles/07-changes.md)
 
 ## [0.6.0] — 2026-12-02
 

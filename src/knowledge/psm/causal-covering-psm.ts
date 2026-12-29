@@ -89,6 +89,32 @@ export class CausalCoveringPsm extends BasePsm {
     }
   }
 
+  protected outputRoles(stepName: string, _state: TaskState): string[] | undefined {
+    switch (stepName) {
+      case 'observe':
+        return ['observations'];
+      case 'hypothesise':
+        return ['hypothesesText'];
+      case 'verify':
+        return ['hypotheses'];
+      case 'conclude':
+        return ['result'];
+      default:
+        return undefined;
+    }
+  }
+
+  protected dynamicInputRoles(stepName: string, _state: TaskState): string[] | undefined {
+    switch (stepName) {
+      case 'verify':
+        return ['hypothesesText', 'observations'];
+      case 'conclude':
+        return ['hypotheses'];
+      default:
+        return undefined;
+    }
+  }
+
   /** Binds observations from the task input. Default ignores `observe`'s (empty) knowledge text. */
   protected updateObserve(_output: unknown, state: TaskState): unknown {
     return state.rawInput;
@@ -121,7 +147,13 @@ export class CausalCoveringPsm extends BasePsm {
     };
   }
 
-  buildPrompt(step: Step, state: TaskState, knowledgeText: string, explain: boolean): string {
+  buildPrompt(
+    step: Step,
+    _state: TaskState,
+    knowledgeText: string,
+    explain: boolean,
+    inputs: Record<string, unknown>,
+  ): string {
     if (step.name !== 'verify') {
       throw new Error(`CausalCoveringPsm has no prompt for non-deterministic step "${step.name}"`);
     }
@@ -131,9 +163,9 @@ export class CausalCoveringPsm extends BasePsm {
     return [
       knowledgeText,
       '## Candidate Hypotheses (from norms)',
-      String(state.hypothesesText ?? ''),
+      String(inputs.hypothesesText),
       '## Case Observations',
-      JSON.stringify(state.observations, null, 2),
+      JSON.stringify(inputs.observations, null, 2),
       '## Instructions',
       'Using the ontology, abstraction, and fault-model knowledge above, verify each candidate hypothesis against the observations.' +
         ' Return ONLY a JSON array of objects: {"name": <hypothesis name>, "status": "Confirmed" | "Refuted" | "Unverified", "reason": <short reason>}.' +

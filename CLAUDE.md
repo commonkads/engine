@@ -26,6 +26,11 @@ folded into `TaskState` via `psm.updateState`, optionally recorded to `context.a
 `getNextStep` returns `null`. A thrown error from any step is wrapped in `TaskExecutionError`
 naming the failing step.
 
+Before each step runs, the engine resolves its `dynamicInputRoles` from `TaskState` (direct
+role-to-key mapping) and passes them to `buildPrompt` as `inputs`; a missing value fails the
+step. After `updateState`, every declared `outputRoles` entry must be present in `TaskState`.
+Static `inputRoles` remain catalog knowledge, resolved through `roleMappings`.
+
 When `context.explain` is set, `buildPrompt` asks the LLM to wrap its answer as
 `{"result": ..., "_explanation": "..."}`; the engine unwraps this itself (`unwrapExplanation`)
 and stores the explanation on `context.explanations[stepName]` — PSM code only ever sees the

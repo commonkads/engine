@@ -50,7 +50,13 @@ class FakePsm implements Method {
     return null;
   }
 
-  buildPrompt(step: Step, _state: TaskState, knowledgeText: string, _explain: boolean): string {
+  buildPrompt(
+    step: Step,
+    _state: TaskState,
+    knowledgeText: string,
+    _explain: boolean,
+    _inputs: Record<string, unknown>,
+  ): string {
     return `PROMPT[${step.name}]:${knowledgeText}`;
   }
 
@@ -175,7 +181,13 @@ describe('RuntimeEngine', () => {
           ? { name: 'named', deterministic: false, id: 'fast' }
           : null;
       }
-      buildPrompt(): string {
+      buildPrompt(
+        _step: Step,
+        _state: TaskState,
+        _knowledgeText: string,
+        _explain: boolean,
+        _inputs: Record<string, unknown>,
+      ): string {
         return 'PROMPT';
       }
       updateState(state: TaskState, step: string): void {
@@ -217,7 +229,13 @@ describe('RuntimeEngine', () => {
           ? { name: 'bad', deterministic: false, id: 'missing' }
           : null;
       }
-      buildPrompt(): string {
+      buildPrompt(
+        _step: Step,
+        _state: TaskState,
+        _knowledgeText: string,
+        _explain: boolean,
+        _inputs: Record<string, unknown>,
+      ): string {
         return 'PROMPT';
       }
       updateState(state: TaskState, step: string): void {
@@ -251,7 +269,13 @@ describe('RuntimeEngine', () => {
           ? { name: 'det', deterministic: true, inputRoles: ['norms'] }
           : null;
       }
-      buildPrompt(): string {
+      buildPrompt(
+        _step: Step,
+        _state: TaskState,
+        _knowledgeText: string,
+        _explain: boolean,
+        _inputs: Record<string, unknown>,
+      ): string {
         return 'PROMPT';
       }
       updateState(state: TaskState, step: string, output: unknown): void {
@@ -355,5 +379,230 @@ describe('RuntimeEngine — schema validation', () => {
     }
 
     assert.ok(caught instanceof TaskInputValidationError);
+  });
+});
+
+/** Single-step PSM whose step declaration, prompt inputs, and state writes are set per test. */
+class ConfigurableStepPsm implements Method {
+  capturedInputs: Record<string, unknown> | undefined;
+
+  constructor(
+    private readonly step: Step,
+    private readonly writes: Record<string, unknown> = {},
+  ) {}
+
+  initializeState(input: unknown): TaskState {
+    return { ...(input as Record<string, unknown>), completed: [] };
+  }
+
+  getNextStep(state: TaskState): Step | null {
+    return (state.completed as string[]).length === 0 ? this.step : null;
+  }
+
+  buildPrompt(
+    _step: Step,
+    _state: TaskState,
+    _knowledgeText: string,
+    _explain: boolean,
+    inputs: Record<string, unknown>,
+  ): string {
+    this.capturedInputs = inputs;
+    return 'PROMPT';
+  }
+
+  updateState(state: TaskState, step: string): void {
+    (state.completed as string[]).push(step);
+    Object.assign(state, this.writes);
+  }
+
+  mapOutput(state: TaskState): unknown {
+    return state;
+  }
+}
+
+async function captureError(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (err) {
+    return err;
+  }
+  return undefined;
+}
+
+describe('RuntimeEngine — dynamic input routing', () => {
+  it('passes the TaskState value of a dynamic input role to buildPrompt as inputs', async () => {
+    const psm = new ConfigurableStepPsm({
+      name: 'llm',
+      deterministic: false,
+      dynamicInputRoles: ['x'],
+    });
+    const engine = new RuntimeEngine({ infer: async () => JSON.stringify({}) });
+
+    await engine.execute({ name: 'test', psm }, { x: 5 }, new RuntimeContext());
+
+    assert.deepStrictEqual(psm.capturedInputs, { x: 5 });
+  });
+
+  it('throws TaskExecutionError naming the step and role when a dynamic input is missing', async () => {
+    const psm = new ConfigurableStepPsm({
+      name: 'llm',
+      deterministic: false,
+      dynamicInputRoles: ['missingRole'],
+    });
+    const engine = new RuntimeEngine({ infer: async () => JSON.stringify({}) });
+
+    const caught = await captureError(
+      engine.execute({ name: 'test', psm }, {}, new RuntimeContext()),
+    );
+
+    assert.ok(caught instanceof TaskExecutionError);
+    assert.strictEqual((caught as TaskExecutionError).step, 'llm');
+    assert.strictEqual(
+      ((caught as TaskExecutionError).cause as Error).message,
+      "Step 'llm' requires dynamic input role 'missingRole' but TaskState has no value for it",
+    );
+  });
+
+  it('treats an inherited property name as a missing dynamic input', async () => {
+    const psm = new ConfigurableStepPsm({
+      name: 'llm',
+      deterministic: false,
+      dynamicInputRoles: ['constructor'],
+    });
+    const engine = new RuntimeEngine({ infer: async () => JSON.stringify({}) });
+
+    const caught = await captureError(
+      engine.execute({ name: 'test', psm }, {}, new RuntimeContext()),
+    );
+
+    assert.ok(caught instanceof TaskExecutionError);
+    assert.strictEqual(
+      ((caught as TaskExecutionError).cause as Error).message,
+      "Step 'llm' requires dynamic input role 'constructor' but TaskState has no value for it",
+    );
+  });
+
+  it('does not call inference or the catalog when a dynamic input is missing', async () => {
+    let inferCalls = 0;
+    let catalogCalls = 0;
+    const psm = new ConfigurableStepPsm({
+      name: 'llm',
+      deterministic: false,
+      inputRoles: ['a.txt'],
+      dynamicInputRoles: ['missingRole'],
+    });
+    const catalog = {
+      getTask: async (): Promise<TaskConfig> => {
+        throw new Error('unused');
+      },
+      getModel: async (): Promise<ModelContent> => {
+        catalogCalls++;
+        return { content: '', version: '' };
+      },
+    };
+    const engine = new RuntimeEngine({
+      infer: async () => {
+        inferCalls++;
+        return JSON.stringify({});
+      },
+    });
+
+    await captureError(engine.execute({ name: 'test', psm }, {}, new RuntimeContext({ catalog })));
+
+    assert.strictEqual(inferCalls, 0);
+    assert.strictEqual(catalogCalls, 0);
+  });
+
+  it('passes an empty inputs object to buildPrompt when the step declares no dynamic inputs', async () => {
+    const psm = new ConfigurableStepPsm({ name: 'llm', deterministic: false });
+    const engine = new RuntimeEngine({ infer: async () => JSON.stringify({}) });
+
+    await engine.execute({ name: 'test', psm }, { x: 1 }, new RuntimeContext());
+
+    assert.deepStrictEqual(psm.capturedInputs, {});
+  });
+});
+
+describe('RuntimeEngine — output role validation', () => {
+  it('throws TaskExecutionError listing every output role missing from state', async () => {
+    const psm = new ConfigurableStepPsm(
+      { name: 'conclude', deterministic: true, outputRoles: ['a', 'b'] },
+      {},
+    );
+    const engine = new RuntimeEngine({ infer: async () => JSON.stringify({}) });
+
+    const caught = await captureError(
+      engine.execute({ name: 'test', psm }, {}, new RuntimeContext()),
+    );
+
+    assert.ok(caught instanceof TaskExecutionError);
+    assert.strictEqual((caught as TaskExecutionError).step, 'conclude');
+    assert.strictEqual(
+      ((caught as TaskExecutionError).cause as Error).message,
+      "Step 'conclude' did not produce declared output role(s): a, b",
+    );
+  });
+
+  it('treats an inherited property name as a missing output role', async () => {
+    const psm = new ConfigurableStepPsm({
+      name: 'llm',
+      deterministic: false,
+      outputRoles: ['toString'],
+    });
+    const engine = new RuntimeEngine({ infer: async () => JSON.stringify({}) });
+
+    const caught = await captureError(
+      engine.execute({ name: 'test', psm }, {}, new RuntimeContext()),
+    );
+
+    assert.ok(caught instanceof TaskExecutionError);
+    assert.strictEqual(
+      ((caught as TaskExecutionError).cause as Error).message,
+      "Step 'llm' did not produce declared output role(s): toString",
+    );
+  });
+
+  it('accepts output roles whose values are null, false, 0, empty string, or empty array', async () => {
+    const psm = new ConfigurableStepPsm(
+      { name: 'llm', deterministic: false, outputRoles: ['n', 'f', 'z', 's', 'arr'] },
+      { n: null, f: false, z: 0, s: '', arr: [] },
+    );
+    const engine = new RuntimeEngine({ infer: async () => JSON.stringify({}) });
+
+    const caught = await captureError(
+      engine.execute({ name: 'test', psm }, {}, new RuntimeContext()),
+    );
+
+    assert.strictEqual(caught, undefined);
+  });
+
+  it('validates outputs of deterministic steps', async () => {
+    const psm = new ConfigurableStepPsm({
+      name: 'det',
+      deterministic: true,
+      outputRoles: ['never'],
+    });
+    const engine = new RuntimeEngine({ infer: async () => JSON.stringify({}) });
+
+    const caught = await captureError(
+      engine.execute({ name: 'test', psm }, {}, new RuntimeContext()),
+    );
+
+    assert.ok(caught instanceof TaskExecutionError);
+    assert.strictEqual(
+      ((caught as TaskExecutionError).cause as Error).message,
+      "Step 'det' did not produce declared output role(s): never",
+    );
+  });
+
+  it('runs a step with neither dynamic inputs nor output roles without validation errors', async () => {
+    const psm = new ConfigurableStepPsm({ name: 'llm', deterministic: false });
+    const engine = new RuntimeEngine({ infer: async () => JSON.stringify({ ok: true }) });
+
+    const caught = await captureError(
+      engine.execute({ name: 'test', psm }, {}, new RuntimeContext()),
+    );
+
+    assert.strictEqual(caught, undefined);
   });
 });

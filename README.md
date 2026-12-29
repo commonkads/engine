@@ -39,6 +39,9 @@ layers. The engine is driven by inference and task knowledge layers.
   knowledge straight to the PSM (deterministic steps) or sends it to an LLM
   (inference steps), and folds the result back into task state until the
   PSM reports there's nothing left to do.
+- **Declared data flow between inferences** — steps name the roles they
+  consume and produce; the engine routes consumed values into prompts and
+  fails fast if a step omits a declared output.
 - **Reusable CommonKADS PSM templates** — Assessment, Diagnosis, and
   Monitoring — each encoding a fixed reasoning sequence (e.g. Assessment's
   `obtain → specify → abstract → evaluate → conclude`). A new domain is

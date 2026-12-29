@@ -87,6 +87,32 @@ export class DataDrivenMonitoringPsm extends BasePsm {
     }
   }
 
+  protected outputRoles(stepName: string, _state: TaskState): string[] | undefined {
+    switch (stepName) {
+      case 'observe':
+        return ['observations'];
+      case 'compare':
+        return ['normsText'];
+      case 'evaluate':
+        return ['deviations'];
+      case 'conclude':
+        return ['result'];
+      default:
+        return undefined;
+    }
+  }
+
+  protected dynamicInputRoles(stepName: string, _state: TaskState): string[] | undefined {
+    switch (stepName) {
+      case 'evaluate':
+        return ['normsText', 'observations'];
+      case 'conclude':
+        return ['deviations'];
+      default:
+        return undefined;
+    }
+  }
+
   /** Binds observations from the task input. Default ignores `observe`'s (empty) knowledge text. */
   protected updateObserve(_output: unknown, state: TaskState): unknown {
     return state.rawInput;
@@ -111,7 +137,13 @@ export class DataDrivenMonitoringPsm extends BasePsm {
     return { verdict, deviations };
   }
 
-  buildPrompt(step: Step, state: TaskState, knowledgeText: string, explain: boolean): string {
+  buildPrompt(
+    step: Step,
+    _state: TaskState,
+    knowledgeText: string,
+    explain: boolean,
+    inputs: Record<string, unknown>,
+  ): string {
     if (step.name !== 'evaluate') {
       throw new Error(
         `DataDrivenMonitoringPsm has no prompt for non-deterministic step "${step.name}"`,
@@ -123,9 +155,9 @@ export class DataDrivenMonitoringPsm extends BasePsm {
     return [
       knowledgeText,
       '## Norms',
-      String(state.normsText ?? ''),
+      String(inputs.normsText),
       '## Observations',
-      JSON.stringify(state.observations, null, 2),
+      JSON.stringify(inputs.observations, null, 2),
       '## Instructions',
       'Using the ontology, abstraction, and tolerance knowledge above, compare the observations against the norms and identify deviations.' +
         ' Return ONLY a JSON array of objects: {"name": <observed quantity>, "severity": "Normal" | "Warning" | "Breach", "reason": <short reason>}.' +

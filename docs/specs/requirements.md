@@ -32,9 +32,11 @@ The engine resolves knowledge models through an `ICatalog` interface. `RuntimeCo
 
 1. `psm.initializeState(input)` → initial `TaskState`
 2. While `psm.getNextStep(state)` returns a `Step`:
+   - Resolve `dynamicInputRoles` from `TaskState` (direct role-to-key mapping). A role with no own, non-`undefined` value fails the step before any fetch or inference.
    - Fetch `inputRoles` via `context.catalog.getModel(ref)`, in parallel. `knowledgeSearches` returns empty stubs until semantic search is wired (#18).
    - If `deterministic`: pass knowledge text to `psm.updateState` directly
-   - Otherwise: call `psm.buildPrompt`, send to `InferenceProvider.infer`, unwrap explain wrapper if active, then call `psm.updateState`
+   - Otherwise: call `psm.buildPrompt` (with the resolved dynamic inputs as `inputs`), send to `InferenceProvider.infer`, unwrap explain wrapper if active, then call `psm.updateState`
+   - After `psm.updateState`, every declared `outputRoles` entry must be an own key of `TaskState` with a value other than `undefined` (`null`, `false`, `0`, `''`, `[]` count as present); otherwise the step fails naming all missing roles
 3. `psm.mapOutput(state)` → final result
 
 A thrown error from any step is wrapped in `TaskExecutionError` naming the failing step.
