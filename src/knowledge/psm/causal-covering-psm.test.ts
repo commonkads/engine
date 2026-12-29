@@ -6,6 +6,7 @@ import { RuntimeEngine } from '../../core/engine.js';
 import type { FileContent } from '@commonkads/engine';
 import type { ICatalog } from '../../catalog/i-catalog.js';
 import type { IStorageBackend } from '../../catalog/i-storage-backend.js';
+import type { Step } from '../../core/step.js';
 import { CausalCoveringPsm } from './causal-covering-psm.js';
 
 class FakeFileStore implements IStorageBackend {
@@ -94,5 +95,64 @@ describe('CausalCoveringPsm', () => {
 
     assert.strictEqual(result.verdict, 'Fault');
     assert.deepStrictEqual(result.confirmed, ['H1']);
+  });
+});
+
+describe('CausalCoveringPsm role declarations', () => {
+  it('declares input and output roles for every step', () => {
+    const psm = new CausalCoveringPsm({});
+    const state = psm.initializeState({ Symptom: 'fever' });
+    const stepOutputs: Record<string, unknown> = {
+      observe: '',
+      hypothesise: 'HYPOTHESES',
+      verify: '[{"name": "H1", "status": "Confirmed"}]',
+    };
+    const declared: Record<string, unknown> = {};
+
+    let step = psm.getNextStep(state);
+    while (step !== null) {
+      declared[step.name] = {
+        outputRoles: step.outputRoles,
+        dynamicInputRoles: step.dynamicInputRoles,
+      };
+      psm.updateState(state, step.name, stepOutputs[step.name]);
+      step = psm.getNextStep(state);
+    }
+
+    assert.deepStrictEqual(declared, {
+      observe: { outputRoles: ['observations'], dynamicInputRoles: undefined },
+      hypothesise: { outputRoles: ['hypothesesText'], dynamicInputRoles: undefined },
+      verify: {
+        outputRoles: ['hypotheses'],
+        dynamicInputRoles: ['hypothesesText', 'observations'],
+      },
+      conclude: { outputRoles: ['result'], dynamicInputRoles: ['hypotheses'] },
+    });
+  });
+});
+
+describe('CausalCoveringPsm.buildPrompt', () => {
+  it('builds the verify prompt from inputs.hypothesesText and inputs.observations', () => {
+    const psm = new CausalCoveringPsm({});
+    const step: Step = { name: 'verify', deterministic: false };
+
+    const prompt = psm.buildPrompt(step, {}, 'KNOW', false, {
+      hypothesesText: 'HYPOTHESES',
+      observations: { Symptom: 'fever' },
+    });
+
+    assert.strictEqual(
+      prompt,
+      [
+        'KNOW',
+        '## Candidate Hypotheses (from norms)',
+        'HYPOTHESES',
+        '## Case Observations',
+        '{\n  "Symptom": "fever"\n}',
+        '## Instructions',
+        'Using the ontology, abstraction, and fault-model knowledge above, verify each candidate hypothesis against the observations.' +
+          ' Return ONLY a JSON array of objects: {"name": <hypothesis name>, "status": "Confirmed" | "Refuted" | "Unverified", "reason": <short reason>}.',
+      ].join('\n\n'),
+    );
   });
 });

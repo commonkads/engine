@@ -5,7 +5,17 @@ import type { TaskState } from './task-state.js';
 export interface Method {
   initializeState(input: unknown): TaskState;
   getNextStep(state: TaskState): Inference | null;
-  buildPrompt(step: Inference, state: TaskState, knowledgeText: string, explain: boolean): string;
+  /**
+   * `inputs` holds the values routed from `TaskState` for the step's `dynamicInputRoles`,
+   * keyed by role name. It is empty when the step declares none.
+   */
+  buildPrompt(
+    step: Inference,
+    state: TaskState,
+    knowledgeText: string,
+    explain: boolean,
+    inputs: Record<string, unknown>,
+  ): string;
   updateState(state: TaskState, step: string, output: unknown): void;
   mapOutput(state: TaskState): unknown;
 }

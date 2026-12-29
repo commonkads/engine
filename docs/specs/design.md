@@ -29,6 +29,8 @@ RuntimeEngine.execute(psm, input, context)
   │
   └─ loop: psm.getNextStep(state) → Step | null
        │
+       ├─ resolve dynamicInputRoles from TaskState → inputs (fail if missing)
+       │
        ├─ fetch inputRoles via context.catalog.getModel(ref)     ┐ parallel
        ├─ knowledgeSearches → empty stubs (semantic search, #18)  ┘
        │
@@ -36,15 +38,19 @@ RuntimeEngine.execute(psm, input, context)
        │    └─ psm.updateState(state, step, knowledgeText)
        │
        └─ if LLM step
-            ├─ psm.buildPrompt(step, state, knowledgeText, explain)
+            ├─ psm.buildPrompt(step, state, knowledgeText, explain, inputs)
             ├─ InferenceProvider.infer(prompt, options)
             ├─ unwrapExplanation (if explain active)
             └─ psm.updateState(state, step, result)
+       │
+       └─ validate outputRoles present in TaskState (fail if missing)
   │
   └─ psm.mapOutput(state) → output
 ```
 
 Errors from any step are wrapped in `TaskExecutionError(step, cause)`.
+
+**Roles.** `Inference.inputRoles` are static knowledge roles resolved through the catalog. `Inference.dynamicInputRoles` are `TaskState` keys routed into `buildPrompt` as `inputs[role]`, so PSM prompts no longer reach into state by field name. `Inference.outputRoles` are `TaskState` keys the step must write; the engine checks them after `updateState`. Role names map directly to `TaskState` keys. Both checks use own-property presence only. `BasePsm` exposes `outputRoles()` and `dynamicInputRoles()` hooks (default `undefined`), and the built-in PSMs declare them using the state keys they already write.
 
 ## 3. PSM Step Sequences
 

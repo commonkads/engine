@@ -57,18 +57,45 @@ export class RuntimeEngine {
     context.logger?.info(`Executing step: ${step.name}`);
 
     try {
+      const inputs = this.resolveDynamicInputs(step, state);
       const { knowledgeText, knowledgeRefs } = await this.fetchKnowledge(step, context, task);
 
       const output = step.deterministic
         ? knowledgeText
-        : await this.infer(task.psm, state, step, knowledgeText, context);
+        : await this.infer(task.psm, state, step, knowledgeText, inputs, context);
 
       task.psm.updateState(state, step.name, output);
+      this.validateOutputs(step, state);
 
       context.auditLog?.push({ step: step.name, deterministic: step.deterministic, knowledgeRefs });
       context.timings?.push({ step: step.name, startedAt, durationMs: Date.now() - startedAt });
     } catch (error) {
       throw new TaskExecutionError(step.name, error);
+    }
+  }
+
+  private resolveDynamicInputs(step: Step, state: TaskState): Record<string, unknown> {
+    const inputs: Record<string, unknown> = {};
+    for (const role of step.dynamicInputRoles ?? []) {
+      const value = Object.hasOwn(state, role) ? state[role] : undefined;
+      if (value === undefined) {
+        throw new Error(
+          `Step '${step.name}' requires dynamic input role '${role}' but TaskState has no value for it`,
+        );
+      }
+      inputs[role] = value;
+    }
+    return inputs;
+  }
+
+  private validateOutputs(step: Step, state: TaskState): void {
+    const missing = (step.outputRoles ?? []).filter(
+      (role) => !Object.hasOwn(state, role) || state[role] === undefined,
+    );
+    if (missing.length > 0) {
+      throw new Error(
+        `Step '${step.name}' did not produce declared output role(s): ${missing.join(', ')}`,
+      );
     }
   }
 
@@ -113,9 +140,10 @@ export class RuntimeEngine {
     state: TaskState,
     step: Step,
     knowledgeText: string,
+    inputs: Record<string, unknown>,
     context: RuntimeContext,
   ): Promise<unknown> {
-    const prompt = psm.buildPrompt(step, state, knowledgeText, context.explain);
+    const prompt = psm.buildPrompt(step, state, knowledgeText, context.explain, inputs);
     const id = step.id ?? 'default';
     const provider = this.inferences[id];
     if (!provider) {

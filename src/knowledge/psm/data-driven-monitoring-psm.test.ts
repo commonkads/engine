@@ -6,6 +6,7 @@ import { RuntimeEngine } from '../../core/engine.js';
 import type { FileContent } from '@commonkads/engine';
 import type { ICatalog } from '../../catalog/i-catalog.js';
 import type { IStorageBackend } from '../../catalog/i-storage-backend.js';
+import type { Step } from '../../core/step.js';
 import { DataDrivenMonitoringPsm } from './data-driven-monitoring-psm.js';
 
 class FakeFileStore implements IStorageBackend {
@@ -104,5 +105,64 @@ describe('DataDrivenMonitoringPsm', () => {
       verdict: string;
     };
     assert.strictEqual(result.verdict, 'Breach');
+  });
+});
+
+describe('DataDrivenMonitoringPsm role declarations', () => {
+  it('declares input and output roles for every step', () => {
+    const psm = new DataDrivenMonitoringPsm({});
+    const state = psm.initializeState({ Heart: 80 });
+    const stepOutputs: Record<string, unknown> = {
+      observe: '',
+      compare: 'NORMS',
+      evaluate: '[{"name": "Heart", "severity": "Normal"}]',
+    };
+    const declared: Record<string, unknown> = {};
+
+    let step = psm.getNextStep(state);
+    while (step !== null) {
+      declared[step.name] = {
+        outputRoles: step.outputRoles,
+        dynamicInputRoles: step.dynamicInputRoles,
+      };
+      psm.updateState(state, step.name, stepOutputs[step.name]);
+      step = psm.getNextStep(state);
+    }
+
+    assert.deepStrictEqual(declared, {
+      observe: { outputRoles: ['observations'], dynamicInputRoles: undefined },
+      compare: { outputRoles: ['normsText'], dynamicInputRoles: undefined },
+      evaluate: {
+        outputRoles: ['deviations'],
+        dynamicInputRoles: ['normsText', 'observations'],
+      },
+      conclude: { outputRoles: ['result'], dynamicInputRoles: ['deviations'] },
+    });
+  });
+});
+
+describe('DataDrivenMonitoringPsm.buildPrompt', () => {
+  it('builds the evaluate prompt from inputs.normsText and inputs.observations', () => {
+    const psm = new DataDrivenMonitoringPsm({});
+    const step: Step = { name: 'evaluate', deterministic: false };
+
+    const prompt = psm.buildPrompt(step, {}, 'KNOW', false, {
+      normsText: 'NORMS',
+      observations: { Heart: 80 },
+    });
+
+    assert.strictEqual(
+      prompt,
+      [
+        'KNOW',
+        '## Norms',
+        'NORMS',
+        '## Observations',
+        '{\n  "Heart": 80\n}',
+        '## Instructions',
+        'Using the ontology, abstraction, and tolerance knowledge above, compare the observations against the norms and identify deviations.' +
+          ' Return ONLY a JSON array of objects: {"name": <observed quantity>, "severity": "Normal" | "Warning" | "Breach", "reason": <short reason>}.',
+      ].join('\n\n'),
+    );
   });
 });

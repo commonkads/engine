@@ -99,6 +99,36 @@ export class AssessmentWithAbstractionPsm extends BasePsm {
     }
   }
 
+  protected outputRoles(stepName: string, _state: TaskState): string[] | undefined {
+    switch (stepName) {
+      case 'obtain':
+        return ['caseData'];
+      case 'specify':
+        return ['normsText'];
+      case 'abstract':
+        return ['derivedValues'];
+      case 'evaluate':
+        return ['normAssessments'];
+      case 'conclude':
+        return ['result'];
+      default:
+        return undefined;
+    }
+  }
+
+  protected dynamicInputRoles(stepName: string, _state: TaskState): string[] | undefined {
+    switch (stepName) {
+      case 'abstract':
+        return ['caseData'];
+      case 'evaluate':
+        return ['normsText', 'caseData', 'derivedValues'];
+      case 'conclude':
+        return ['normAssessments'];
+      default:
+        return undefined;
+    }
+  }
+
   /** Binds case data from the task input. Default ignores `obtain`'s (empty) knowledge text. */
   protected updateObtain(_output: unknown, state: TaskState): unknown {
     return state.rawInput;
@@ -134,8 +164,14 @@ export class AssessmentWithAbstractionPsm extends BasePsm {
     };
   }
 
-  buildPrompt(step: Step, state: TaskState, knowledgeText: string, explain: boolean): string {
-    const caseDataJson = JSON.stringify(state.caseData ?? state.rawInput, null, 2);
+  buildPrompt(
+    step: Step,
+    _state: TaskState,
+    knowledgeText: string,
+    explain: boolean,
+    inputs: Record<string, unknown>,
+  ): string {
+    const caseDataJson = JSON.stringify(inputs.caseData, null, 2);
     const explainInstruction = buildExplainInstruction(explain);
 
     if (step.name === 'abstract') {
@@ -154,11 +190,11 @@ export class AssessmentWithAbstractionPsm extends BasePsm {
       return [
         knowledgeText,
         '## Norms',
-        String(state.normsText ?? ''),
+        String(inputs.normsText),
         '## Case Data',
         caseDataJson,
         '## Derived Values',
-        JSON.stringify(state.derivedValues ?? {}, null, 2),
+        JSON.stringify(inputs.derivedValues, null, 2),
         '## Instructions',
         'Evaluate the case data and derived values above against every applicable norm.' +
           ' Return ONLY a JSON array of objects: {"name": <norm name>, "result": "Pass" | "Fail", "reason": <short reason>}.' +

@@ -22,6 +22,7 @@ export abstract class BasePsm {
     state: TaskState,
     knowledgeText: string,
     explain: boolean,
+    inputs: Record<string, unknown>,
   ): string;
   abstract mapOutput(state: TaskState): unknown;
 
@@ -29,6 +30,12 @@ export abstract class BasePsm {
   protected abstract inputRoles(stepName: string, state: TaskState): string[] | undefined;
   protected abstract operationTypeFor(stepName: string): InferenceType;
   protected knowledgeSearches(_stepName: string, _state: TaskState): string[] | undefined {
+    return undefined;
+  }
+  protected outputRoles(_stepName: string, _state: TaskState): string[] | undefined {
+    return undefined;
+  }
+  protected dynamicInputRoles(_stepName: string, _state: TaskState): string[] | undefined {
     return undefined;
   }
   protected abstract applyStep(state: TaskState, stepName: string, output: unknown): void;
@@ -43,6 +50,8 @@ export abstract class BasePsm {
       deterministic: this.isDeterministic(stepName),
       inputRoles: this.inputRoles(stepName, state),
       knowledgeSearches: this.knowledgeSearches(stepName, state),
+      outputRoles: this.outputRoles(stepName, state),
+      dynamicInputRoles: this.dynamicInputRoles(stepName, state),
       operationType: this.operationTypeFor(stepName),
     };
   }
