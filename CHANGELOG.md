@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Versions
 
+- [0.9.1 — 2026-12-30](#091--2026-12-30)
 - [0.9.0 — 2026-12-30](#090--2026-12-30)
 - [0.8.0 — 2026-12-30](#080--2026-12-30)
 - [0.7.0 — 2026-12-29](#070--2026-12-29)
@@ -13,6 +14,12 @@ All notable changes to this project are documented in this file.
 - [0.3.0 — 2026-11-26](#030--2026-11-26)
 - [0.2.0 — 2026-11-26](#020--2026-11-26)
 - [0.1.0 — 2026-11-26](#010--2026-11-26)
+
+---
+
+## [0.9.1] — 2026-12-30
+
+- Fixed: in a task chain, explanations from stages that share a name no longer overwrite each other; later ones are keyed with a `#2`, `#3`, ... suffix
 
 ---
 

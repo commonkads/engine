@@ -204,6 +204,22 @@ describe('TaskChain — stage tags and naming', () => {
 
     assert.deepStrictEqual(Object.keys(context.explanations).sort(), ['first/llm', 'second/llm']);
   });
+  it('keeps every explanation when stages share a name, suffixing later keys', async () => {
+    const chain = new TaskChain([
+      { taskConfig: echoTask('a'), name: 'same' },
+      { taskConfig: echoTask('b'), name: 'same' },
+      { taskConfig: echoTask('c'), name: 'same' },
+    ]);
+    const context = new RuntimeContext({ explain: true });
+
+    await chain.execute({ x: 1 }, context, enginesFor(echoProvider()));
+
+    assert.deepStrictEqual(Object.keys(context.explanations).sort(), [
+      'same/llm',
+      'same/llm#2',
+      'same/llm#3',
+    ]);
+  });
 });
 
 describe('TaskChain — errors', () => {
