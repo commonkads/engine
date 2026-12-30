@@ -17,11 +17,11 @@ export interface DiagnosisResult {
   unverified: string[];
 }
 
-const STEP_NAMES = ['observe', 'hypothesise', 'verify', 'conclude'] as const;
+const STEP_NAMES = ['observe', 'hypothesize', 'verify', 'conclude'] as const;
 
 /**
  * CommonKADS Diagnosis PSM template (REQ-4):
- * observe -> hypothesise -> verify -> conclude.
+ * observe -> hypothesize -> verify -> conclude.
  */
 export class CausalCoveringPsm extends BasePsm {
   protected readonly stepNames = STEP_NAMES;
@@ -40,7 +40,7 @@ export class CausalCoveringPsm extends BasePsm {
 
   protected inputRoles(stepName: string): string[] | undefined {
     switch (stepName) {
-      case 'hypothesise':
+      case 'hypothesize':
         return ['norms'];
       case 'verify':
         return ['ontology', 'abstraction', 'fault-model'];
@@ -53,7 +53,7 @@ export class CausalCoveringPsm extends BasePsm {
     switch (stepName) {
       case 'observe':
         return 'obtain';
-      case 'hypothesise':
+      case 'hypothesize':
         return 'specify';
       case 'verify':
         return 'verify';
@@ -75,8 +75,8 @@ export class CausalCoveringPsm extends BasePsm {
       case 'observe':
         state.observations = this.updateObserve(output, state);
         break;
-      case 'hypothesise':
-        state.hypothesesText = this.updateHypothesise(output, state);
+      case 'hypothesize':
+        state.hypothesesText = this.updateHypothesize(output, state);
         break;
       case 'verify':
         state.hypotheses = this.updateVerify(output, state);
@@ -93,7 +93,7 @@ export class CausalCoveringPsm extends BasePsm {
     switch (stepName) {
       case 'observe':
         return ['observations'];
-      case 'hypothesise':
+      case 'hypothesize':
         return ['hypothesesText'];
       case 'verify':
         return ['hypotheses'];
@@ -121,10 +121,10 @@ export class CausalCoveringPsm extends BasePsm {
   }
 
   /** Returns the hypotheses-source text to use for `verify`. Default is a pass-through of the norms file. */
-  protected updateHypothesise(output: unknown, _state: TaskState): string {
+  protected updateHypothesize(output: unknown, _state: TaskState): string {
     if (typeof output !== 'string') {
       throw new TypeError(
-        `CausalCoveringPsm.updateHypothesise: expected string, got ${typeof output}`,
+        `CausalCoveringPsm.updateHypothesize: expected string, got ${typeof output}`,
       );
     }
     return output;

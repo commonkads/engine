@@ -42,7 +42,7 @@ Deterministic steps never call `buildPrompt`, so their routed inputs are only ch
 | | evaluate | `normsText`, `caseData`, `derivedValues` | `normAssessments` |
 | | conclude | `normAssessments` | `result` |
 | Causal covering | observe | — | `observations` |
-| | hypothesise | — | `hypothesesText` |
+| | hypothesize | — | `hypothesesText` |
 | | verify | `hypothesesText`, `observations` | `hypotheses` |
 | | conclude | `hypotheses` | `result` |
 | Monitoring | observe | — | `observations` |

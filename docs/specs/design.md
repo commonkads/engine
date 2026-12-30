@@ -83,7 +83,7 @@ TaskChain.execute(input, context, engine)  →  runDelegated(input, context, eng
 | Step | Mode | Hook |
 |------|------|------|
 | observe | deterministic | `updateObserve` |
-| hypothesise | deterministic | `updateHypothesise` |
+| hypothesize | deterministic | `updateHypothesize` |
 | verify | LLM | `updateVerify` |
 | conclude | deterministic | `buildResult` |
 

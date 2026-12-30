@@ -62,7 +62,7 @@ All `protected`, synchronous, no inference reference.
 
 | Hook | Signature | Default |
 |---|---|---|
-| `updateGenerate` | `(output: unknown, state) => string` | Requires a string (throws `TypeError` otherwise, like `CausalCoveringPsm.updateHypothesise`); returns it unchanged. |
+| `updateGenerate` | `(output: unknown, state) => string` | Requires a string (throws `TypeError` otherwise, like `CausalCoveringPsm.updateHypothesize`); returns it unchanged. |
 | `updateSpecify` | `(output: unknown, state) => string` | Returns `String(state.candidatesText)`. |
 | `updateObtain` | `(output: unknown, state) => unknown` | Returns `state.rawInput`. |
 | `updateMatch` | `(output: unknown, state) => CategoryMatch[]` | `parseJsonArray(output)`, then validates every entry (below). |
