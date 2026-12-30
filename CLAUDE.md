@@ -36,6 +36,19 @@ When `context.explain` is set, `buildPrompt` asks the LLM to wrap its answer as
 and stores the explanation on `context.explanations[stepName]` — PSM code only ever sees the
 unwrapped `result`.
 
+### TaskChain (sequential stages)
+
+`TaskChain` (`src/core/task-chain.ts`) runs an ordered list of `ChainStage`s, each a `TaskConfig`,
+passing a stage's output to the next as input (optionally through `mapOutput`). Every stage runs
+through `RuntimeEngine.execute` with the same `RuntimeContext`, so audit and timing entries are
+collected for all stages, each tagged with a `StageTag` (`index`, `name`, and `parent` for nested
+chains). Explanation keys are prefixed with the stage path (`outer/diag/llm`). A failing stage
+throws `ChainExecutionError` (a `TaskExecutionError` subclass) carrying the stage index, name, and
+failing step. Because the engine's step loop cannot run a whole chain, a Method that runs itself
+implements `DelegatingMethod` (`src/core/delegating-method.ts`); the engine detects it and calls
+`runDelegated` instead of looping over steps. `TaskChain.toTaskConfig(name)` nests a chain as a
+stage of another chain.
+
 ### PSM templates and the override-hooks pattern
 
 `BasePsm` (`src/knowledge/psm/base-psm.ts`) implements step *sequencing* only: each template

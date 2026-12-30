@@ -6,16 +6,47 @@ export class TaskExecutionError extends Error {
   readonly step: string;
 
   constructor(step: string, cause: unknown) {
-    const causeMessage =
-      typeof cause === 'object' &&
-      cause !== null &&
-      typeof (cause as { message?: unknown }).message === 'string'
-        ? (cause as { message: string }).message
-        : String(cause);
+    const causeMessage = describeChainCause(cause);
     super(`Task execution failed at step "${step}": ${causeMessage}`, { cause });
     this.name = 'TaskExecutionError';
     this.step = step;
   }
+}
+
+/**
+ * Thrown by a `TaskChain` when a stage fails. Extends `TaskExecutionError` so
+ * callers catching task failures also catch chain failures; `step` is empty
+ * when the failure came from a stage's `mapOutput` rather than a step.
+ */
+export class ChainExecutionError extends TaskExecutionError {
+  readonly stageIndex: number;
+  readonly stageName: string;
+
+  constructor(stageIndex: number, stageName: string, cause: unknown, step = '') {
+    super(step, cause);
+    const causeMessage = describeChainCause(cause);
+    const stepSuffix = step ? ` at step "${step}"` : '';
+    this.message = `Chain stage ${stageIndex} "${stageName}" failed${stepSuffix}: ${causeMessage}`;
+    this.name = 'ChainExecutionError';
+    this.stageIndex = stageIndex;
+    this.stageName = stageName;
+  }
+}
+
+/**
+ * Message for a chain failure. A plain `TaskExecutionError` is unwrapped to its own cause so the
+ * step is not named twice; a nested `ChainExecutionError` keeps its full message so the stage path shows.
+ */
+function describeChainCause(cause: unknown): string {
+  const inner =
+    cause instanceof TaskExecutionError && !(cause instanceof ChainExecutionError)
+      ? cause.cause
+      : cause;
+  return typeof inner === 'object' &&
+    inner !== null &&
+    typeof (inner as { message?: unknown }).message === 'string'
+    ? (inner as { message: string }).message
+    : String(inner);
 }
 
 /** Thrown by an `IStorageBackend` when the requested path does not exist. */

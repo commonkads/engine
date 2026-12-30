@@ -52,6 +52,22 @@ Errors from any step are wrapped in `TaskExecutionError(step, cause)`.
 
 **Roles.** `Inference.inputRoles` are static knowledge roles resolved through the catalog. `Inference.dynamicInputRoles` are `TaskState` keys routed into `buildPrompt` as `inputs[role]`, so PSM prompts no longer reach into state by field name. `Inference.outputRoles` are `TaskState` keys the step must write; the engine checks them after `updateState`. Role names map directly to `TaskState` keys. Both checks use own-property presence only. `BasePsm` exposes `outputRoles()` and `dynamicInputRoles()` hooks (default `undefined`), and the built-in PSMs declare them using the state keys they already write.
 
+**Delegation.** If `task.psm` is a `DelegatingMethod` (has `runDelegated`), the engine validates the input schema and then calls `runDelegated(input, context, engine, stage?)` instead of looping; errors propagate unwrapped. `execute` takes an optional fourth argument `{ stage?: StageTag }`; when present the engine stamps `stage` on audit and timing entries and prefixes explanation keys with the stage path.
+
+## 2a. Task Chain
+
+```
+TaskChain.execute(input, context, engine)  →  runDelegated(input, context, engine, parentTag?)
+  for stage i (tag = { index: i, name, parent: parentTag }):
+    ├─ engine.execute(stage.taskConfig, current, context, { stage: tag })
+    │     └─ failure → ChainExecutionError(i, name, cause, step)
+    └─ if not last: current = mapOutput?.(output) ?? output
+          └─ mapOutput throws → ChainExecutionError(i, name, cause)
+  return output of the last stage
+```
+
+`TaskChain` implements `DelegatingMethod`; its `Method` members throw because the engine delegates before reaching them. The engine is passed to `execute` (not held by the chain) so one chain definition can run on any engine, and nested chains reuse the calling engine. `ChainExecutionError` unwraps a plain `TaskExecutionError` cause in its message so the step is not named twice; a nested `ChainExecutionError` keeps its full message so the stage path shows. `TaskConfig.psm` is typed `EngineMethod | DelegatingMethod`.
+
 ## 3. PSM Step Sequences
 
 ### Assessment

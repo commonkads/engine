@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Versions
 
+- [0.9.0 — 2026-12-30](#090--2026-12-30)
 - [0.8.0 — 2026-12-30](#080--2026-12-30)
 - [0.7.0 — 2026-12-29](#070--2026-12-29)
 - [0.6.0 — 2026-12-02](#060--2026-12-02)
@@ -12,6 +13,17 @@ All notable changes to this project are documented in this file.
 - [0.3.0 — 2026-11-26](#030--2026-11-26)
 - [0.2.0 — 2026-11-26](#020--2026-11-26)
 - [0.1.0 — 2026-11-26](#010--2026-11-26)
+
+---
+
+## [0.9.0] — 2026-12-30
+
+- New `TaskChain`: run several tasks in sequence, with each stage's output (optionally reshaped by `mapOutput`) feeding the next stage's input
+- One shared `RuntimeContext` across stages: audit log and timing entries are tagged with the stage index and name, and explanations are keyed by stage
+- Failures surface as `ChainExecutionError` (a `TaskExecutionError`) that names the failing stage and step
+- A chain can be nested as a stage of another chain, or passed to `RuntimeEngine.execute` like any task
+
+[Full change log →](docs/specs/features/task-chain/07-changes.md)
 
 ---
 
