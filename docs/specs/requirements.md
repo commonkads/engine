@@ -77,6 +77,19 @@ conclude(result)       ← deterministic: derive MonitoringResult from deviation
 
 Hooks: `updateObserve`, `updateCompare`, `updateEvaluate`, `buildResult`.
 
+## REQ-5a — Classification PSM Template
+
+Implements the CommonKADS classification inference, linearized:
+
+```
+generate(candidates)     ← deterministic: load candidate categories
+specify(attributes)      ← deterministic: select attributes to examine
+obtain(feature values)   ← deterministic: bind feature values from input
+match(category matches)  ← LLM: judge each candidate; return CategoryMatch[]
+```
+
+Hooks: `updateGenerate`, `updateSpecify`, `updateObtain`, `updateMatch`, `buildResult`. `buildResult` shapes the `match` output into the result; it is not a separate step, so the final step builds the result itself. The result is `ClassificationResult { matches }`: one verdict (`match`, `no-match`, or `unknown`) per candidate, in the order the LLM returned them. The template never ranks or selects; choosing one is a separate task that can be chained after it. `updateMatch` validates strictly and rejects an empty array and duplicate category names. The canonical loop over candidates is linearized: all candidates are judged in one LLM call. True loops are tracked in #29.
+
 ## REQ-6 — Override-Hooks Pattern
 
 `BasePsm` implements step sequencing only. Each template declares a fixed `stepNames` list and `BasePsm` walks it via a counter in `TaskState`. Every step's output-processing is a `protected` synchronous hook with a default implementation. Subclasses override only the hook(s) they need; all other steps run with defaults. **Hooks are synchronous and have no access to `InferenceProvider`** — PSMs hold no inference reference.
