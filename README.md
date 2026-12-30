@@ -64,5 +64,5 @@ layers. The engine is driven by inference and task knowledge layers.
 ## More information
 
 - `docs/specs/requirements.md` / `docs/specs/design.md` — living system requirements and design.
-- `docs/developer-guide.md` — setup, build, test, and CLI usage for working
+- `docs/developer-guidance-backend.md` — setup, build, and test guidance for working
   on this repo.

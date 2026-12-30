@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { BasePsm } from './base-psm.js';
 import type { Step } from '../../core/step.js';
+import type { InferenceType } from '../../lang/inference-type.js';
 import type { TaskState } from '../../lang/task-state.js';
 
 /** Minimal concrete template with one step; subclasses opt into the role hooks per test. */
@@ -35,8 +36,8 @@ abstract class SingleStepPsm extends BasePsm {
     return undefined;
   }
 
-  protected operationTypeFor(_stepName: string): 'llm' {
-    return 'llm';
+  protected operationTypeFor(_stepName: string): InferenceType {
+    return 'match';
   }
 
   protected applyStep(_state: TaskState, _stepName: string, _output: unknown): void {}

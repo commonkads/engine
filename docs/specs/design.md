@@ -109,7 +109,7 @@ Unlike the other templates, there is no trailing `conclude` step: the `match` st
 
 ```ts
 // Domain subclass only overrides the hook(s) it needs:
-class VitalSignsAssessmentPsm extends AssessmentPsm {
+class VitalSignsAssessmentPsm extends AssessmentWithAbstractionPsm {
   protected override updateSpecify(output: string, state: TaskState): void {
     // deterministic norm selection — no LLM needed
     state.norms = filterNorms(output, state.input);
@@ -117,7 +117,7 @@ class VitalSignsAssessmentPsm extends AssessmentPsm {
 }
 ```
 
-The base hook implementations in `AssessmentPsm`, `DiagnosisPsm`, `MonitoringPsm`, and `ClassificationPsm` cover the common case (hooks per template are listed in section 3). `BasePsm` itself only owns step sequencing (the counter in `TaskState`).
+The base hook implementations in `AssessmentWithAbstractionPsm`, `CausalCoveringPsm`, `DataDrivenMonitoringPsm`, and `ClassificationPsm` cover the common case (hooks per template are listed in section 3). `BasePsm` itself only owns step sequencing (the counter in `TaskState`).
 
 ## 5. Provider Registry
 

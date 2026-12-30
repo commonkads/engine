@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { CatalogError } from './catalog-error.js';
 import { CompositeCatalog } from './composite-catalog.js';
 import type { ICatalog, ModelContent } from './i-catalog.js';
-import type { Method } from '../lang/method.js';
 import type { TaskConfig } from '../core/task.js';
 
 class FakeCatalog implements ICatalog {
@@ -32,7 +31,7 @@ class FakeCatalog implements ICatalog {
 }
 
 function stubTask(name: string): TaskConfig {
-  return { name, psm: null as unknown as Method };
+  return { name, psm: null as unknown as TaskConfig['psm'] };
 }
 
 describe('CompositeCatalog constructor', () => {
