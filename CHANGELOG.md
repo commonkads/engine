@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Versions
 
+- [0.9.2 — 2026-12-30](#092--2026-12-30)
 - [0.9.1 — 2026-12-30](#091--2026-12-30)
 - [0.9.0 — 2026-12-30](#090--2026-12-30)
 - [0.8.0 — 2026-12-30](#080--2026-12-30)
@@ -14,6 +15,13 @@ All notable changes to this project are documented in this file.
 - [0.3.0 — 2026-11-26](#030--2026-11-26)
 - [0.2.0 — 2026-11-26](#020--2026-11-26)
 - [0.1.0 — 2026-11-26](#010--2026-11-26)
+
+---
+
+## [0.9.2] — 2026-12-30
+
+- Docs: `CLAUDE.md`, `README.md`, and `docs/specs/design.md` now use the current names (`Method`, `Step`, `Inference`, `IStorageBackend`, `InferenceProvider`, `inputRoles`, and the real template class names), and dangling references to `src/core/interfaces/` and `docs/developer-guide.md` are fixed
+- Internal: `tsconfig.test.json` no longer excludes `*.test.ts`, so `npm run compile` now type-checks test files; two type errors this surfaced in existing tests are fixed
 
 ---
 

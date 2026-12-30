@@ -16,11 +16,11 @@ Living requirements and design: `docs/specs/requirements.md` and `docs/specs/des
 ### Task Execution Loop
 
 `RuntimeEngine.execute(psm, input, context)` (`src/core/engine.ts`) is the single orchestration
-loop every domain runs through: it asks the `IPsmTemplate` for the next `StepDefinition`, fetches
-that step's knowledge (files via `IFileStore`, and/or semantic passages via the optional
-`IKnowledgeStore`, fetched in parallel and concatenated), then either feeds the knowledge text
+loop every domain runs through: it asks the `Method` for the next `Step`, fetches
+that step's knowledge (models resolved through `context.catalog` from the step's `inputRoles`, and/or
+semantic passages from `knowledgeSearches`, fetched in parallel and concatenated), then either feeds the knowledge text
 straight back to the PSM (`step.deterministic: true`) or sends `psm.buildPrompt(...)` to
-`IInferenceProvider` and parses the JSON result (non-deterministic steps). The step's output is
+`InferenceProvider` and parses the JSON result (non-deterministic steps). The step's output is
 folded into `TaskState` via `psm.updateState`, optionally recorded to `context.auditLog`
 (knowledge doc id + version per step) and `context.timings`, and the loop repeats until
 `getNextStep` returns `null`. A thrown error from any step is wrapped in `TaskExecutionError`
@@ -52,35 +52,34 @@ stage of another chain.
 ### PSM templates and the override-hooks pattern
 
 `BasePsm` (`src/knowledge/psm/base-psm.ts`) implements step *sequencing* only: each template
-(`AssessmentPsm`, `DiagnosisPsm`, `MonitoringPsm`, `ClassificationPsm`) declares a fixed, ordered
+(`AssessmentWithAbstractionPsm`, `CausalCoveringPsm`, `DataDrivenMonitoringPsm`, `ClassificationPsm`) declares a fixed, ordered
 `stepNames` list (e.g. Assessment's `obtain → specify → abstract → evaluate → conclude`;
 Classification's `generate → specify → obtain → match`), and `BasePsm` walks it
 using a counter stored in `TaskState`. Subclasses implement `isDeterministic`,
-`knowledgeRefs`, `knowledgeSearches`, and `applyStep` (a dispatcher switching on step name).
+`inputRoles`, `knowledgeSearches`, and `applyStep` (a dispatcher switching on step name).
 
 Every step's "how do I turn this step's output into state" decision is its own overridable
 `protected updateX(output, state)` hook (e.g. `updateObtain`, `updateAbstract`, `updateEvaluate`
-on `AssessmentPsm`; `buildResult` for the final `conclude` step on `AssessmentPsm`, `DiagnosisPsm`, and `MonitoringPsm`;
+on `AssessmentWithAbstractionPsm`; `buildResult` for the final `conclude` step on `AssessmentWithAbstractionPsm`, `CausalCoveringPsm`, and `DataDrivenMonitoringPsm`;
 on `ClassificationPsm`, which has no `conclude` step, the `match` step's state update calls it), with a
 sensible generic default in the base template. A domain subclass overrides only the specific
 hook it needs — e.g. `VitalSignsAssessmentPsm` overrides `updateSpecify` to deterministically
 filter `norms.yml` down to the norms applicable to the current case (patient type, pregnancy,
 etc.), using plain code rather than an LLM call. **These hooks are synchronous and have no
-access to `IInferenceProvider`** — PSMs hold no inference reference at all, by design. If a step's
+access to `InferenceProvider`** — PSMs hold no inference reference at all, by design. If a step's
 output-processing genuinely needs an LLM, that decision belongs in the step itself
 (non-deterministic + `buildPrompt`), not in an `updateX` override.
 
 ### Providers and domains
 
-`IFileStore`, `IKnowledgeStore`, and `IInferenceProvider` (defined in `src/core/interfaces/`) are
-the only seams between the engine and the outside world. `LocalFileStore` lives under `src/provider/local/`. Ollama is provided by the separate `@commonkads/provider-ollama` package. Cloud provider
+`IStorageBackend` and `IKnowledgeStore` (in `src/catalog/`) and `InferenceProvider` (`src/core/inference-provider.ts`) are
+the only seams between the engine and the outside world. `LocalFileStore` lives in `src/catalog/`. Ollama is provided by the separate `@commonkads/provider-ollama` package. Cloud provider
 implementations live in separate packages. Any provider can be swapped without touching engine or PSM code.
 
 `registerProvider(type, builder)` in `src/provider/factory.ts` lets callers add or override
 providers at startup without forking the package.
 
-A worked example (PSM subclass + wiring) lives under `src/knowledge/psm/__fixtures__/vital-signs/` — see
-`docs/developer-guide.md`'s "Adding a new domain" section for the pattern.
+A worked example (PSM subclass + wiring) lives under `src/knowledge/psm/__fixtures__/vital-signs/`.
 
 ## Building the module
 
