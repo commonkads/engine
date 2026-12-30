@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Versions
 
+- [0.8.0 — 2026-12-30](#080--2026-12-30)
 - [0.7.0 — 2026-12-29](#070--2026-12-29)
 - [0.6.0 — 2026-12-02](#060--2026-12-02)
 - [0.5.0 — 2026-11-28](#050--2026-11-28)
@@ -13,6 +14,16 @@ All notable changes to this project are documented in this file.
 - [0.1.0 — 2026-11-26](#010--2026-11-26)
 
 ---
+
+## [0.8.0] — 2026-12-30
+
+- New built-in `classification` template (`ClassificationPsm`): `generate → specify → obtain → match`, where `match` is the only LLM step
+- Classification returns `ClassificationResult { matches: CategoryMatch[] }`, one verdict (`match`, `no-match` or `unknown`) per candidate category; it never ranks or selects
+- `generate` operation type added to `InferenceType`
+- `updateMatch` rejects an empty array and duplicate category names, and checks every entry strictly
+- Example domain `apple-classification` ships in `@commonkads/knowledge-examples` 3.1.0; the engine's dev dependency is bumped to `^3.1.0`
+
+[Full change log →](docs/specs/features/classification-psm/07-changes.md)
 
 ## [0.7.0] — 2026-12-29
 

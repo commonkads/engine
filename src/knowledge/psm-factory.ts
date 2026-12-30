@@ -7,17 +7,19 @@ import { TaskDefinitionError } from '../catalog/task-loader.js';
 import {
   AssessmentWithAbstractionPsm,
   CausalCoveringPsm,
+  ClassificationPsm,
   DataDrivenMonitoringPsm,
 } from './psm/index.js';
 
 export type BuiltInTemplateName =
-  'assessment-with-abstraction' | 'causal-covering' | 'data-driven-monitoring';
+  'assessment-with-abstraction' | 'causal-covering' | 'classification' | 'data-driven-monitoring';
 
 type TemplateBuilder = (roleMappings: Record<string, string>) => TaskConfig['psm'];
 
 const BUILT_IN_TEMPLATES: Record<BuiltInTemplateName, TemplateBuilder> = {
   'assessment-with-abstraction': (rm) => new AssessmentWithAbstractionPsm(rm),
   'causal-covering': (rm) => new CausalCoveringPsm(rm),
+  classification: (rm) => new ClassificationPsm(rm),
   'data-driven-monitoring': (rm) => new DataDrivenMonitoringPsm(rm),
 };
 

@@ -8,4 +8,5 @@ export type InferenceType =
   | 'present'
   | 'verify'
   | 'decompose'
-  | 'compare';
+  | 'compare'
+  | 'generate';

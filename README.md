@@ -42,8 +42,9 @@ layers. The engine is driven by inference and task knowledge layers.
 - **Declared data flow between inferences** — steps name the roles they
   consume and produce; the engine routes consumed values into prompts and
   fails fast if a step omits a declared output.
-- **Reusable CommonKADS PSM templates** — Assessment, Diagnosis, and
-  Monitoring — each encoding a fixed reasoning sequence (e.g. Assessment's
+- **Reusable CommonKADS PSM templates** — Assessment, Diagnosis, Monitoring,
+  and Classification (a verdict for every candidate category, none ranked or
+  selected) — each encoding a fixed reasoning sequence (e.g. Assessment's
   `obtain → specify → abstract → evaluate → conclude`). A new domain is
   onboarded by pointing a template at a new set of knowledge files, not by
   writing new orchestration code.

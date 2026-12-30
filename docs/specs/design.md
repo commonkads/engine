@@ -14,7 +14,7 @@
 | Catalog | `FileStoreKnowledgeAdapter` | `src/catalog/file-store-knowledge-adapter.ts` |
 | Catalog | task loader | `src/catalog/task-loader.ts` |
 | PSM templates | `BasePsm` | `src/knowledge/psm/base-psm.ts` |
-| PSM templates | `AssessmentWithAbstractionPsm`, `CausalCoveringPsm`, `DataDrivenMonitoringPsm` | `src/knowledge/psm/` |
+| PSM templates | `AssessmentWithAbstractionPsm`, `CausalCoveringPsm`, `DataDrivenMonitoringPsm`, `ClassificationPsm` | `src/knowledge/psm/` |
 | PSM factory | `loadTaskFromTaskDefinition` | `src/knowledge/psm-factory.ts` |
 | Registry | `registerProvider`, `buildInference` | `src/provider/factory.ts` |
 | Utilities | `createDiagnosticsLogger` | `src/utils/diagnostics.ts` |
@@ -79,6 +79,16 @@ Errors from any step are wrapped in `TaskExecutionError(step, cause)`.
 | evaluate | LLM | `updateEvaluate` |
 | conclude | deterministic | `buildResult` |
 
+### Classification
+| Step | Mode | Hook |
+|------|------|------|
+| generate | deterministic | `updateGenerate` |
+| specify | deterministic | `updateSpecify` |
+| obtain | deterministic | `updateObtain` |
+| match | LLM | `updateMatch` |
+
+Unlike the other templates, there is no trailing `conclude` step: the `match` step's state update calls `buildResult` and writes `result` itself. `match` returns a `CategoryMatch[]` (one verdict per candidate: `match`, `no-match` or `unknown`), and `buildResult` wraps it as `ClassificationResult { matches }`. Nothing is ranked or selected. The canonical loop over candidates is linearized (one LLM call); true loops are tracked in #29.
+
 ## 4. Override-Hooks Pattern
 
 ```ts
@@ -91,7 +101,7 @@ class VitalSignsAssessmentPsm extends AssessmentPsm {
 }
 ```
 
-The base hook implementations in `AssessmentPsm`, `DiagnosisPsm`, and `MonitoringPsm` cover the common case. `BasePsm` itself only owns step sequencing (the counter in `TaskState`).
+The base hook implementations in `AssessmentPsm`, `DiagnosisPsm`, `MonitoringPsm`, and `ClassificationPsm` cover the common case (hooks per template are listed in section 3). `BasePsm` itself only owns step sequencing (the counter in `TaskState`).
 
 ## 5. Provider Registry
 

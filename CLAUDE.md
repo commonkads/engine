@@ -39,14 +39,16 @@ unwrapped `result`.
 ### PSM templates and the override-hooks pattern
 
 `BasePsm` (`src/knowledge/psm/base-psm.ts`) implements step *sequencing* only: each template
-(`AssessmentPsm`, `DiagnosisPsm`, `MonitoringPsm`) declares a fixed, ordered `stepNames` list
-(e.g. Assessment's `obtain → specify → abstract → evaluate → conclude`), and `BasePsm` walks it
+(`AssessmentPsm`, `DiagnosisPsm`, `MonitoringPsm`, `ClassificationPsm`) declares a fixed, ordered
+`stepNames` list (e.g. Assessment's `obtain → specify → abstract → evaluate → conclude`;
+Classification's `generate → specify → obtain → match`), and `BasePsm` walks it
 using a counter stored in `TaskState`. Subclasses implement `isDeterministic`,
 `knowledgeRefs`, `knowledgeSearches`, and `applyStep` (a dispatcher switching on step name).
 
 Every step's "how do I turn this step's output into state" decision is its own overridable
 `protected updateX(output, state)` hook (e.g. `updateObtain`, `updateAbstract`, `updateEvaluate`
-on `AssessmentPsm`; `buildResult` for the final `conclude` step on all three templates), with a
+on `AssessmentPsm`; `buildResult` for the final `conclude` step on `AssessmentPsm`, `DiagnosisPsm`, and `MonitoringPsm`;
+on `ClassificationPsm`, which has no `conclude` step, the `match` step's state update calls it), with a
 sensible generic default in the base template. A domain subclass overrides only the specific
 hook it needs — e.g. `VitalSignsAssessmentPsm` overrides `updateSpecify` to deterministically
 filter `norms.yml` down to the norms applicable to the current case (patient type, pregnancy,
