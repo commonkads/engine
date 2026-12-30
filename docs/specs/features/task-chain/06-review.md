@@ -19,3 +19,5 @@ No findings. No new user-controlled paths, no secrets, no new I/O. Input schemas
 
 ## Documentation
 Public types and the new engine option have doc comments; the CLAUDE.md architecture note is present. System docs to follow in Phase 7.
+
+**Resolution (0.9.1):** advisory 1 fixed — colliding explanation keys get a `#N` suffix.

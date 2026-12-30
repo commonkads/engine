@@ -184,7 +184,11 @@ export class RuntimeEngine {
 
     const { result, explanation } = unwrapExplanation(parsed);
     if (explanation !== undefined) {
-      const key = explanationKey(step.name, stage);
+      const key = uniqueExplanationKey(
+        context.explanations,
+        explanationKey(step.name, stage),
+        stage,
+      );
       context.explanations[key] = explanation;
       context.logger?.info(`[${key}] ${explanation}`);
     }
@@ -202,6 +206,25 @@ function explanationKey(stepName: string, stage: StageTag | undefined): string {
     path.unshift(current.name);
   }
   return [...path, stepName].join('/');
+}
+
+/**
+ * Inside a chain, stages may share a name (e.g. the same task used twice). Rather than overwrite an
+ * earlier explanation, later ones get a `#2`, `#3`, ... suffix. Outside a chain the key is unchanged.
+ */
+function uniqueExplanationKey(
+  explanations: Record<string, string>,
+  key: string,
+  stage: StageTag | undefined,
+): string {
+  if (!stage || !Object.hasOwn(explanations, key)) {
+    return key;
+  }
+  let n = 2;
+  while (Object.hasOwn(explanations, `${key}#${n}`)) {
+    n += 1;
+  }
+  return `${key}#${n}`;
 }
 
 function isInferenceProvider(
