@@ -6,13 +6,12 @@ import { parse as parseYaml, YAMLParseError } from 'yaml';
 import type { CatalogEntry, KnowledgeCatalog, KnowledgeModel } from '../lang/knowledge-model.js';
 
 import type { IStorageBackend } from './i-storage-backend.js';
+import { explicitTaskFiles, isConventionTaskFile, TASK_LAYER_DIR } from './task-discovery.js';
 
 export type { CatalogEntry, KnowledgeCatalog, KnowledgeModel };
 
 const MODEL_FILE_NAME = 'knowledge-model.yml';
 const CATALOG_FILE_NAME = 'catalog.yml';
-const TASK_LAYER_DIR = 'task';
-const TASK_FILE_EXTENSION = '.yml';
 
 export class KnowledgeModelError extends Error {
   constructor(message: string) {
@@ -30,6 +29,10 @@ export class KnowledgeCatalogError extends Error {
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Reads and parses catalog.yml from the root of a storage backend. */
@@ -51,14 +54,13 @@ export async function loadCatalog(backend: IStorageBackend): Promise<KnowledgeCa
     throw err;
   }
 
-  const obj = parsed as Record<string, unknown>;
-  if (!Array.isArray(obj['domains'])) {
+  if (!isPlainObject(parsed) || !Array.isArray(parsed['domains'])) {
     throw new KnowledgeCatalogError(`${CATALOG_FILE_NAME} must have a "domains" array`);
   }
 
-  const domains: CatalogEntry[] = (obj['domains'] as unknown[]).map((d, i) => {
-    const entry = d as Record<string, unknown>;
+  const domains: CatalogEntry[] = (parsed['domains'] as unknown[]).map((entry, i) => {
     if (
+      !isPlainObject(entry) ||
       typeof entry['id'] !== 'string' ||
       typeof entry['name'] !== 'string' ||
       typeof entry['path'] !== 'string'
@@ -84,7 +86,7 @@ function parseKnowledgeModel(raw: string, sourcePath: string): KnowledgeModel {
     throw err;
   }
 
-  const obj = (parsed ?? {}) as Record<string, unknown>;
+  const obj = isPlainObject(parsed) ? parsed : {};
   const name = obj['name'];
   if (typeof name !== 'string' || name.trim() === '') {
     throw new KnowledgeModelError(
@@ -94,9 +96,39 @@ function parseKnowledgeModel(raw: string, sourcePath: string): KnowledgeModel {
 
   return {
     name,
-    ...(obj['imports'] !== undefined && { imports: obj['imports'] as Record<string, string> }),
-    ...(obj['layers'] !== undefined && { layers: obj['layers'] as KnowledgeModel['layers'] }),
+    ...(obj['imports'] !== undefined && { imports: parseImports(obj['imports'], sourcePath) }),
+    ...(obj['layers'] !== undefined && { layers: parseLayers(obj['layers'], sourcePath) }),
   };
+}
+
+function parseImports(value: unknown, sourcePath: string): Record<string, string> {
+  if (!isPlainObject(value) || !Object.values(value).every((v) => typeof v === 'string')) {
+    throw new KnowledgeModelError(
+      `${sourcePath}: "imports" must be a mapping of alias to path (strings)`,
+    );
+  }
+  return value as Record<string, string>;
+}
+
+const LAYER_NAMES = ['domain', 'inference', 'task'] as const;
+
+function parseLayers(value: unknown, sourcePath: string): NonNullable<KnowledgeModel['layers']> {
+  if (!isPlainObject(value)) {
+    throw new KnowledgeModelError(`${sourcePath}: "layers" must be a mapping`);
+  }
+  for (const layer of LAYER_NAMES) {
+    const entry = value[layer];
+    const valid =
+      entry === undefined ||
+      typeof entry === 'string' ||
+      (Array.isArray(entry) && entry.every((p) => typeof p === 'string'));
+    if (!valid) {
+      throw new KnowledgeModelError(
+        `${sourcePath}: "layers.${layer}" must be a path or a list of paths (strings)`,
+      );
+    }
+  }
+  return value as NonNullable<KnowledgeModel['layers']>;
 }
 
 /** Reads and validates knowledge-model.yml from a model root on the local filesystem. */
@@ -136,12 +168,9 @@ export async function loadKnowledgeModelFromStore(
  * wins; otherwise every `*.yml` directly inside `task/` is a task definition.
  */
 export function discoverTaskPaths(manifest: KnowledgeModel, modelRoot: string): string[] {
-  const explicitTask = manifest.layers?.task;
-  if (typeof explicitTask === 'string') {
-    return [join(modelRoot, explicitTask)];
-  }
-  if (Array.isArray(explicitTask)) {
-    return explicitTask.map((p) => join(modelRoot, p));
+  const explicit = explicitTaskFiles(manifest);
+  if (explicit !== undefined) {
+    return explicit.map((p) => join(modelRoot, p));
   }
 
   const taskDir = join(modelRoot, TASK_LAYER_DIR);
@@ -149,6 +178,6 @@ export function discoverTaskPaths(manifest: KnowledgeModel, modelRoot: string): 
     return [];
   }
   return readdirSync(taskDir)
-    .filter((f) => f.endsWith(TASK_FILE_EXTENSION))
+    .filter(isConventionTaskFile)
     .map((f) => join(taskDir, f));
 }

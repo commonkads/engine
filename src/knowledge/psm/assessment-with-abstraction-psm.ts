@@ -1,8 +1,9 @@
-import { buildExplainInstruction, parseJsonArray, parseJsonObject } from '../../utils/index.js';
+import { buildExplainInstruction, parseJsonObject } from '../../utils/index.js';
 import type { InferenceType } from '../../lang/inference-type.js';
 import type { TaskState } from '../../lang/task-state.js';
 import type { Step } from '../../core/step.js';
 import { BasePsm } from './base-psm.js';
+import { validateVerdictEntries } from './verdict-validation.js';
 
 export interface NormAssessment {
   name: string;
@@ -148,9 +149,16 @@ export class AssessmentWithAbstractionPsm extends BasePsm {
     return parseJsonObject(output);
   }
 
-  /** Turns the `evaluate` step's LLM output into norm assessments. Default expects a JSON array. */
+  /**
+   * Turns the `evaluate` step's LLM output into norm assessments. Default expects a non-empty JSON
+   * array of `{name, result: "Pass" | "Fail", reason?}` with unique names, and rejects anything
+   * else so a malformed verdict cannot be mistaken for a pass.
+   */
   protected updateEvaluate(output: unknown, _state: TaskState): NormAssessment[] {
-    return parseJsonArray(output) as NormAssessment[];
+    return validateVerdictEntries(output, 'AssessmentWithAbstractionPsm.updateEvaluate', 'result', [
+      'Pass',
+      'Fail',
+    ]) as unknown as NormAssessment[];
   }
 
   /** Default conclude logic: any Fail means Review. Subclasses may override for domain-specific verdict logic. */

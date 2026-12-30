@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 
 import { RuntimeContext } from './context.js';
 import { RuntimeEngine } from './engine.js';
-import { TaskExecutionError, TaskInputValidationError } from './errors.js';
+import {
+  TaskExecutionError,
+  TaskInputValidationError,
+  TaskOutputValidationError,
+} from './errors.js';
 import type { DelegatingMethod } from './delegating-method.js';
 import type { StageTag } from './stage-tag.js';
 import type { ICatalog, ModelContent } from '../catalog/i-catalog.js';
@@ -742,5 +746,183 @@ describe('RuntimeEngine — delegating methods', () => {
     );
 
     assert.strictEqual(caught, failure);
+  });
+});
+
+describe('RuntimeEngine — output schema enforcement', () => {
+  const outputSchema = {
+    type: 'object',
+    required: ['llmOutput'],
+    properties: { llmOutput: { type: 'object', required: ['ok'] } },
+  };
+
+  it('returns the result when it satisfies the outputSchema', async () => {
+    const { engine, catalog } = buildEngine(async () => JSON.stringify({ ok: true }));
+    const result = (await engine.execute(
+      { name: 'fake', psm: new FakePsm(), outputSchema },
+      {},
+      new RuntimeContext({ catalog }),
+    )) as TaskState;
+    assert.deepStrictEqual(result.llmOutput, { ok: true });
+  });
+
+  it('throws TaskOutputValidationError when the result violates the outputSchema', async () => {
+    const { engine, catalog } = buildEngine(async () => JSON.stringify({ unexpected: 1 }));
+    let caught: unknown;
+    try {
+      await engine.execute(
+        { name: 'fake', psm: new FakePsm(), outputSchema },
+        {},
+        new RuntimeContext({ catalog }),
+      );
+    } catch (err) {
+      caught = err;
+    }
+    assert.ok(caught instanceof TaskOutputValidationError);
+    assert.ok((caught as TaskOutputValidationError).errors.length > 0);
+  });
+
+  it('does not enforce anything when no outputSchema is declared', async () => {
+    const { engine, catalog } = buildEngine(async () => JSON.stringify({ unexpected: 1 }));
+    await engine.execute({ name: 'fake', psm: new FakePsm() }, {}, new RuntimeContext({ catalog }));
+  });
+
+  it('enforces the outputSchema on delegating methods too', async () => {
+    const delegating: DelegatingMethod = {
+      initializeState: () => ({}),
+      getNextStep: () => null,
+      buildPrompt: () => '',
+      updateState: () => undefined,
+      mapOutput: () => undefined,
+      runDelegated: async () => ({ wrong: true }),
+    };
+    const { engine, catalog } = buildEngine(async () => '{}');
+    await assert.rejects(
+      () =>
+        engine.execute(
+          { name: 'chain', psm: delegating, outputSchema: { type: 'object', required: ['right'] } },
+          {},
+          new RuntimeContext({ catalog }),
+        ),
+      TaskOutputValidationError,
+    );
+  });
+
+  it('reuses one compiled validator across runs of the same task', async () => {
+    const { engine, catalog } = buildEngine(async () => JSON.stringify({ ok: true }));
+    const task = {
+      name: 'fake',
+      psm: new FakePsm(),
+      outputSchema,
+      inputSchema: { type: 'object' },
+    };
+    for (let i = 0; i < 3; i++) {
+      await engine.execute(task, {}, new RuntimeContext({ catalog }));
+    }
+  });
+
+  it('keeps an object with a "result" data key intact when explain is on', async () => {
+    const { engine, catalog } = buildEngine(async () => JSON.stringify({ result: 5, unit: 'bpm' }));
+    const result = (await engine.execute(
+      { name: 'fake', psm: new FakePsm() },
+      {},
+      new RuntimeContext({ explain: true, catalog }),
+    )) as TaskState;
+    assert.deepStrictEqual(result.llmOutput, { result: 5, unit: 'bpm' });
+  });
+});
+
+describe('RuntimeEngine — role mapping', () => {
+  it('fails a step whose role is not in the task roleMappings, naming the role', async () => {
+    const { engine, catalog } = buildEngine(async () => JSON.stringify({ ok: true }));
+    const task = { name: 'fake', psm: new FakePsm(), roleMappings: { 'a.txt': 'a.txt' } };
+
+    const caught = await engine
+      .execute(task, {}, new RuntimeContext({ catalog }))
+      .catch((error: unknown) => error);
+
+    assert.ok(caught instanceof TaskExecutionError);
+    assert.strictEqual((caught as TaskExecutionError).step, 'llm');
+    assert.match((caught as Error).message, /role 'b\.txt'.*does not map it/);
+  });
+
+  it('resolves mapped roles through roleMappings', async () => {
+    const { engine, catalog } = buildEngine(async () => JSON.stringify({ ok: true }));
+    const task = {
+      name: 'fake',
+      psm: new FakePsm(),
+      roleMappings: { 'a.txt': 'a.txt', 'b.txt': 'b.txt' },
+    };
+    const result = (await engine.execute(task, {}, new RuntimeContext({ catalog }))) as TaskState;
+    assert.deepStrictEqual(result.llmOutput, { ok: true });
+  });
+
+  it('does not treat inherited object keys as mapped roles', async () => {
+    const { engine, catalog } = buildEngine(async () => JSON.stringify({ ok: true }));
+    const task = { name: 'fake', psm: new FakePsm(), roleMappings: {} };
+    await assert.rejects(
+      () => engine.execute(task, {}, new RuntimeContext({ catalog })),
+      TaskExecutionError,
+    );
+  });
+});
+
+describe('RuntimeEngine — failed steps are audited', () => {
+  it('records the failing step with its error in the audit log and timings', async () => {
+    const { engine, catalog } = buildEngine(async () => {
+      throw new Error('provider down');
+    });
+    const context = new RuntimeContext({ enableAuditLog: true, enableTimings: true, catalog });
+
+    await assert.rejects(
+      () => engine.execute({ name: 'fake', psm: new FakePsm() }, {}, context),
+      TaskExecutionError,
+    );
+
+    assert.deepStrictEqual(context.auditLog, [
+      { step: 'det', deterministic: true, knowledgeRefs: [{ id: 'a.txt', version: 'va' }] },
+      {
+        step: 'llm',
+        deterministic: false,
+        knowledgeRefs: [
+          { id: 'b.txt', version: 'vb' },
+          { id: 'q1', version: '' },
+        ],
+        error: 'provider down',
+      },
+    ]);
+    assert.deepStrictEqual(
+      context.timings?.map((t) => [t.step, t.error]),
+      [
+        ['det', undefined],
+        ['llm', 'provider down'],
+      ],
+    );
+    assert.ok(!('error' in context.timings![0]));
+  });
+
+  it('records a failure that happens before knowledge is fetched, with no refs', async () => {
+    const { engine } = buildEngine(async () => '{}');
+    const context = new RuntimeContext({ enableAuditLog: true });
+
+    await assert.rejects(() => engine.execute({ name: 'fake', psm: new FakePsm() }, {}, context));
+
+    assert.strictEqual(context.auditLog?.length, 1);
+    assert.deepStrictEqual(context.auditLog?.[0].knowledgeRefs, []);
+    assert.match(context.auditLog![0].error ?? '', /no catalog is configured/);
+  });
+
+  it('tags the failed entry with its stage', async () => {
+    const { engine, catalog } = buildEngine(async () => {
+      throw new Error('boom');
+    });
+    const context = new RuntimeContext({ enableAuditLog: true, catalog });
+    const stage = { index: 2, name: 'third' };
+
+    await assert.rejects(() =>
+      engine.execute({ name: 'fake', psm: new FakePsm() }, {}, context, { stage }),
+    );
+
+    assert.deepStrictEqual(context.auditLog?.at(-1)?.stage, stage);
   });
 });

@@ -93,3 +93,36 @@ describe('AssessmentWithAbstractionPsm.buildPrompt', () => {
     );
   });
 });
+
+describe('AssessmentWithAbstractionPsm evaluate validation (fail-closed)', () => {
+  class Exposed extends AssessmentWithAbstractionPsm {
+    evaluate(output: unknown) {
+      return this.updateEvaluate(output, {});
+    }
+  }
+  const psm = new Exposed({});
+
+  it('accepts well-formed assessments', () => {
+    const out = psm.evaluate(
+      '[{"name":"n1","result":"Pass"},{"name":"n2","result":"Fail","reason":"x"}]',
+    );
+    assert.deepStrictEqual(out, [
+      { name: 'n1', result: 'Pass' },
+      { name: 'n2', result: 'Fail', reason: 'x' },
+    ]);
+  });
+
+  for (const [label, payload] of [
+    ['an empty array', '[]'],
+    ['a differently cased result', '[{"name":"n1","result":"FAIL"}]'],
+    ['a missing result', '[{"name":"n1"}]'],
+    ['a non-string name', '[{"name":1,"result":"Pass"}]'],
+    ['a non-object entry', '["Pass"]'],
+    ['a non-string reason', '[{"name":"n1","result":"Pass","reason":3}]'],
+    ['duplicate names', '[{"name":"n1","result":"Pass"},{"name":"n1","result":"Fail"}]'],
+  ] as const) {
+    it(`rejects ${label} instead of yielding a Pass verdict`, () => {
+      assert.throws(() => psm.evaluate(payload), TypeError);
+    });
+  }
+});

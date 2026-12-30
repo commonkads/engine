@@ -75,3 +75,17 @@ export class TaskInputValidationError extends Error {
     this.errors = errors;
   }
 }
+
+/**
+ * Thrown by the engine when a task's result fails its `outputSchema`. Inside a
+ * `TaskChain` it is wrapped in a `ChainExecutionError` naming the stage.
+ */
+export class TaskOutputValidationError extends Error {
+  readonly errors: object[];
+
+  constructor(errors: object[]) {
+    super('Task output failed schema validation');
+    this.name = 'TaskOutputValidationError';
+    this.errors = errors;
+  }
+}

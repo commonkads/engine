@@ -156,3 +156,44 @@ describe('CausalCoveringPsm.buildPrompt', () => {
     );
   });
 });
+
+describe('CausalCoveringPsm verify validation (fail-closed)', () => {
+  class Exposed extends CausalCoveringPsm {
+    verify(output: unknown) {
+      return this.updateVerify(output, {});
+    }
+  }
+  const psm = new Exposed({});
+
+  it('accepts well-formed hypotheses', () => {
+    assert.deepStrictEqual(psm.verify('[{"name":"H1","status":"Confirmed","reason":"r"}]'), [
+      { name: 'H1', status: 'Confirmed', reason: 'r' },
+    ]);
+  });
+
+  for (const [label, payload] of [
+    ['an empty array', '[]'],
+    ['a differently cased status', '[{"name":"H1","status":"confirmed"}]'],
+    ['an unknown status', '[{"name":"H1","status":"Maybe"}]'],
+    ['a missing name', '[{"status":"Refuted"}]'],
+    ['a null entry', '[null]'],
+    ['duplicate names', '[{"name":"H1","status":"Refuted"},{"name":"H1","status":"Confirmed"}]'],
+  ] as const) {
+    it(`rejects ${label} instead of yielding a Healthy verdict`, () => {
+      assert.throws(() => psm.verify(payload), TypeError);
+    });
+  }
+
+  it('fails the run at the verify step on a malformed verdict', async () => {
+    const engine = buildEngine([{ name: 'H1', status: 'confirmed', reason: 'typo' }]);
+    await assert.rejects(
+      () =>
+        engine.execute(
+          { name: 'diagnosis', psm: new CausalCoveringPsm(roleMappings) },
+          {},
+          new RuntimeContext({ catalog }),
+        ),
+      (error: unknown) => error instanceof Error && /verify/.test(error.message),
+    );
+  });
+});

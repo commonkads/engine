@@ -11,7 +11,7 @@ export interface TaskConfig {
   name: string;
   psm: EngineMethod | DelegatingMethod;
   inputSchema?: object;
-  /** JSON Schema (draft-07) for the task output. Declared for documentation; not enforced at runtime. */
+  /** JSON Schema (draft-07) for the task output. Enforced by the engine after the task completes; a non-conforming result throws `TaskOutputValidationError`. */
   outputSchema?: object;
   roleMappings?: Record<string, string>;
 }
