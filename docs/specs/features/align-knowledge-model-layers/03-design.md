@@ -134,7 +134,7 @@ Each built-in PSM's `knowledgeRefs` returns role names. The manifest's `role-map
 | Step | Role names | `operationType` |
 |------|-----------|-----------------|
 | `observe` | `undefined` | `'obtain'` |
-| `hypothesise` | `['norms']` | `'specify'` |
+| `hypothesize` | `['norms']` | `'specify'` |
 | `verify` | `['ontology', 'abstraction', 'fault-model']` | `'verify'` |
 | `conclude` | `undefined` | `'select'` |
 

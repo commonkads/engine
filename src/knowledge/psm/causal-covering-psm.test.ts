@@ -41,7 +41,7 @@ const roleMappings = {
 };
 
 describe('CausalCoveringPsm', () => {
-  it('sequences observe -> hypothesise -> verify -> conclude and produces a Healthy verdict', async () => {
+  it('sequences observe -> hypothesize -> verify -> conclude and produces a Healthy verdict', async () => {
     const engine = buildEngine([
       { name: 'H1', status: 'Refuted', reason: 'no evidence' },
       { name: 'H2', status: 'Unverified', reason: 'insufficient data' },
@@ -104,7 +104,7 @@ describe('CausalCoveringPsm role declarations', () => {
     const state = psm.initializeState({ Symptom: 'fever' });
     const stepOutputs: Record<string, unknown> = {
       observe: '',
-      hypothesise: 'HYPOTHESES',
+      hypothesize: 'HYPOTHESES',
       verify: '[{"name": "H1", "status": "Confirmed"}]',
     };
     const declared: Record<string, unknown> = {};
@@ -121,7 +121,7 @@ describe('CausalCoveringPsm role declarations', () => {
 
     assert.deepStrictEqual(declared, {
       observe: { outputRoles: ['observations'], dynamicInputRoles: undefined },
-      hypothesise: { outputRoles: ['hypothesesText'], dynamicInputRoles: undefined },
+      hypothesize: { outputRoles: ['hypothesesText'], dynamicInputRoles: undefined },
       verify: {
         outputRoles: ['hypotheses'],
         dynamicInputRoles: ['hypothesesText', 'observations'],

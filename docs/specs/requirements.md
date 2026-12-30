@@ -59,12 +59,12 @@ Each step delegates output processing to an independently overridable hook (`upd
 
 ```
 observe(observations)  ← deterministic: bind observations from input
-hypothesise(hyps)      ← deterministic: generate hypotheses from norms file
+hypothesize(hyps)      ← deterministic: generate hypotheses from norms file
 verify(hyps)           ← LLM: verify each hypothesis; return Hypothesis[]
 conclude(result)       ← deterministic: derive DiagnosisResult from hypotheses
 ```
 
-Hooks: `updateObserve`, `updateHypothesise`, `updateVerify`, `buildResult`.
+Hooks: `updateObserve`, `updateHypothesize`, `updateVerify`, `buildResult`.
 
 ## REQ-5 — Monitoring PSM Template
 

@@ -179,7 +179,7 @@ constructor(roleMappings: Record<string, string>) {
 | `stepName` | Return value |
 |------------|-------------|
 | `'observe'` | `undefined` |
-| `'hypothesise'` | `['norms']` |
+| `'hypothesize'` | `['norms']` |
 | `'verify'` | `['ontology', 'abstraction', 'fault-model']` |
 | `'conclude'` | `undefined` |
 
@@ -188,7 +188,7 @@ constructor(roleMappings: Record<string, string>) {
 | `stepName` | Return value |
 |------------|-------------|
 | `'observe'` | `'obtain'` |
-| `'hypothesise'` | `'specify'` |
+| `'hypothesize'` | `'specify'` |
 | `'verify'` | `'verify'` |
 | `'conclude'` | `'select'` |
 

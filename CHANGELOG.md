@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Versions
 
+- [0.10.0 — 2026-12-30](#0100--2026-12-30)
 - [0.9.2 — 2026-12-30](#092--2026-12-30)
 - [0.9.1 — 2026-12-30](#091--2026-12-30)
 - [0.9.0 — 2026-12-30](#090--2026-12-30)
@@ -15,6 +16,12 @@ All notable changes to this project are documented in this file.
 - [0.3.0 — 2026-11-26](#030--2026-11-26)
 - [0.2.0 — 2026-11-26](#020--2026-11-26)
 - [0.1.0 — 2026-11-26](#010--2026-11-26)
+
+---
+
+## [0.10.0] — 2026-12-30
+
+- **Breaking:** the Diagnosis step `hypothesise` is renamed `hypothesize` (American English, matching the docs). This affects `CausalCoveringPsm`, the protected hook `updateHypothesise` (now `updateHypothesize`; subclasses that override it must be renamed), and every place the step name surfaces: the audit log `step`, step timings, `context.explanations[stepName]`, and `TaskExecutionError.step`. Consumers that match on `'hypothesise'` must switch to `'hypothesize'`
 
 ---
 
