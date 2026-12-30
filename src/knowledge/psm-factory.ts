@@ -41,7 +41,13 @@ function resolveRef(
   }
   const importedRoot = imports[alias];
   if (!modelRoot) return path.join(importedRoot, rest);
-  return path.join(path.resolve(modelRoot, importedRoot), rest);
+  // Join without resolving: modelRoot is relative to the storage backend, and resolve() would
+  // anchor it to the process working directory.
+  const joined = path.join(modelRoot, importedRoot, rest);
+  if (!path.isAbsolute(joined) && (joined === '..' || joined.startsWith(`..${path.sep}`))) {
+    throw new TaskDefinitionError(`Import '${value}' escapes the storage root`);
+  }
+  return joined;
 }
 
 function resolveRoleMappings(

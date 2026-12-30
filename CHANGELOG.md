@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Versions
 
+- [0.11.0 — 2026-12-30](#0110--2026-12-30)
 - [0.10.0 — 2026-12-30](#0100--2026-12-30)
 - [0.9.2 — 2026-12-30](#092--2026-12-30)
 - [0.9.1 — 2026-12-30](#091--2026-12-30)
@@ -16,6 +17,40 @@ All notable changes to this project are documented in this file.
 - [0.3.0 — 2026-11-26](#030--2026-11-26)
 - [0.2.0 — 2026-11-26](#020--2026-11-26)
 - [0.1.0 — 2026-11-26](#010--2026-11-26)
+
+---
+
+## [0.11.0] — 2026-12-30
+
+Stricter validation throughout, from a code review of the engine. Several changes turn runs that used to pass silently into explicit failures; the **Breaking** items below are the ones to check before upgrading.
+
+**Fixed**
+
+- Assessment and Diagnosis no longer fail open. `evaluate` (`AssessmentWithAbstractionPsm`) and `verify` (`CausalCoveringPsm`) validate the LLM's verdicts the way Classification already did: a non-empty array of `{name, result | status, reason?}` objects with unique names and an exact, case-sensitive status. Before, an empty array or a mis-cased status such as `"FAIL"` was dropped silently and produced a `Pass` or `Healthy` verdict
+- Imported role mappings (`alias::path`) now resolve relative to the storage root instead of the process working directory, and an import that climbs out of the root throws
+- `CompositeCatalog.getModel` now falls through to the next catalog when a `LocalCatalog` does not have the file. `LocalCatalog.getModel` throws `CatalogError` (with the original error as `cause`) for a missing file instead of `FileNotFoundError`
+- Explain mode no longer discards data: only an object whose keys are `result` and `_explanation` is unwrapped, so derived values such as `{result: 5, unit: "bpm"}` stay intact
+- JSON extraction from LLM text skips brace- or bracket-bearing prose before the answer (for example `{name}` placeholders) instead of failing; truncated or malformed values still throw. A citation like `[1]` is itself valid JSON and is still picked up
+- Task schema compilation is cached, so `inputSchema` and `outputSchema` are compiled once per task rather than on every run
+
+**Breaking**
+
+- `outputSchema` is now enforced. A result that does not match throws the new `TaskOutputValidationError` (with the Ajv `errors`; inside a `TaskChain` it is wrapped in a `ChainExecutionError` naming the stage). Tasks whose declared `output:` schema does not match what they return will start failing
+- Assessment and Diagnosis reject malformed verdicts (see Fixed). Subclasses that override `updateEvaluate` or `updateVerify` are unaffected; LLM output with loose statuses is not
+- A task that declares `role-mappings` must map every role its steps use; an unmapped role now fails with `Step 'x' needs role 'y' but task 'z' does not map it in role-mappings`. Before, it silently read a file named after the role. A task with no mapping table at all keeps the old behavior
+- `LocalCatalog.load` throws a `CatalogError` naming both files when two task definitions share a name, within one model or across models. Before, the later one silently replaced the earlier
+- `catalog.yml` and `knowledge-model.yml` are validated: an empty or non-mapping `catalog.yml`, a non-object domain entry, or a malformed `imports` or `layers` section now throws `KnowledgeCatalogError` or `KnowledgeModelError` instead of a raw `TypeError` (or, for a bad `imports`/`layers`, passing through unchecked)
+
+**Added**
+
+- `TaskOutputValidationError`
+- A failed step is now recorded: `context.auditLog` and `context.timings` get an entry for the step that threw, with a new optional `error` field holding the message (and the knowledge refs fetched before the failure, for the audit entry). Entries for steps that succeed are unchanged
+- `CatalogError` accepts an `ErrorOptions` argument, so it can carry a `cause`
+
+**Changed**
+
+- Task discovery (`layers.task` or the `task/*.yml` convention) is implemented once and shared by `discoverTaskPaths` and `LocalCatalog`; the public API is unchanged
+- `FileStoreKnowledgeAdapter` is deprecated. The engine reads knowledge through `ICatalog` and nothing uses the adapter; it will be removed in a future breaking release
 
 ---
 

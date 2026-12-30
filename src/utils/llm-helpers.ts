@@ -14,16 +14,39 @@ export function stripFences(text: string): string {
 }
 
 /**
- * Locates and returns the first balanced JSON object or array substring in
- * `text`, ignoring any surrounding prose. String-literal aware, so braces
- * inside quoted values don't throw off the balance count.
+ * Locates and returns the first JSON object or array substring in `text` that parses, ignoring any
+ * surrounding prose. String-literal aware, so braces inside quoted values don't throw off the
+ * balance count.
+ *
+ * A balanced candidate that is not valid JSON (e.g. "{name}" or "[see note]" in the prose before the
+ * answer) is skipped, whole, and the search continues after it; nested fragments of a malformed
+ * value are never returned. An unbalanced candidate stops the search, since that usually means the
+ * output was truncated. If no candidate parses, the first parse error is thrown.
  */
 export function extractJson(text: string): string {
-  const start = findJsonStart(text);
-  if (start === -1) {
-    throw new SyntaxError('No JSON value found in text');
+  let firstError: SyntaxError | undefined;
+  let start = findJsonStart(text, 0);
+
+  while (start !== -1) {
+    const end = findBalancedEnd(text, start);
+    if (end === -1) {
+      throw new SyntaxError('Unbalanced JSON value in text');
+    }
+    const candidate = text.slice(start, end + 1);
+    try {
+      JSON.parse(candidate);
+      return candidate;
+    } catch (error) {
+      firstError ??= error as SyntaxError;
+    }
+    start = findJsonStart(text, end + 1);
   }
 
+  throw firstError ?? new SyntaxError('No JSON value found in text');
+}
+
+/** Index of the closing bracket matching the one at `start`, or -1 when the value is unbalanced. */
+function findBalancedEnd(text: string, start: number): number {
   const open = text[start];
   const close = open === '{' ? '}' : ']';
   let depth = 0;
@@ -51,17 +74,16 @@ export function extractJson(text: string): string {
     } else if (char === close) {
       depth--;
       if (depth === 0) {
-        return text.slice(start, i + 1);
+        return i;
       }
     }
   }
-
-  throw new SyntaxError('Unbalanced JSON value in text');
+  return -1;
 }
 
-function findJsonStart(text: string): number {
-  const braceIndex = text.indexOf('{');
-  const bracketIndex = text.indexOf('[');
+function findJsonStart(text: string, from: number): number {
+  const braceIndex = text.indexOf('{', from);
+  const bracketIndex = text.indexOf('[', from);
   if (braceIndex === -1) {
     return bracketIndex;
   }
@@ -118,15 +140,28 @@ export interface ExplainWrapper {
 
 /**
  * Unwraps a parsed LLM value that may be a `{result, _explanation}` wrapper.
- * Values that aren't wrapper-shaped are returned as-is with no explanation.
+ *
+ * Only an object whose keys are limited to `result` and `_explanation` counts as a wrapper. Any
+ * other object that merely contains a `result` key (e.g. derived values such as
+ * `{result: 5, unit: "bpm"}`) is returned as-is, so real data is never discarded.
+ * Values that aren't wrapper-shaped are returned with no explanation.
  */
 export function unwrapExplanation(value: unknown): ExplainWrapper {
-  if (typeof value === 'object' && value !== null && !Array.isArray(value) && 'result' in value) {
-    const wrapper = value as { result: unknown; _explanation?: unknown };
+  if (isExplainWrapper(value)) {
     return {
-      result: wrapper.result,
-      explanation: typeof wrapper._explanation === 'string' ? wrapper._explanation : undefined,
+      result: value.result,
+      explanation: typeof value._explanation === 'string' ? value._explanation : undefined,
     };
   }
   return { result: value };
+}
+
+function isExplainWrapper(value: unknown): value is { result: unknown; _explanation?: unknown } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.hasOwn(value, 'result') &&
+    Object.keys(value).every((key) => key === 'result' || key === '_explanation')
+  );
 }

@@ -350,3 +350,24 @@ describe('TaskChain — nesting', () => {
     assert.strictEqual(caught.step, innerStepName);
   });
 });
+
+describe('TaskChain — output schema', () => {
+  it('wraps a stage outputSchema violation in a ChainExecutionError naming the stage', async () => {
+    const chain = new TaskChain([
+      {
+        taskConfig: { ...echoTask('a'), outputSchema: { type: 'object', required: ['nope'] } },
+        name: 'first',
+      },
+      { taskConfig: echoTask('b'), name: 'second' },
+    ]);
+
+    const caught = await captureError(
+      chain.execute({ x: 1 }, new RuntimeContext(), enginesFor(echoProvider())),
+    );
+
+    assert.ok(caught instanceof ChainExecutionError);
+    assert.strictEqual((caught as ChainExecutionError).stageIndex, 0);
+    assert.strictEqual((caught as ChainExecutionError).stageName, 'first');
+    assert.match((caught as ChainExecutionError).message, /output failed schema validation/);
+  });
+});

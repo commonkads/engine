@@ -1,8 +1,9 @@
-import { buildExplainInstruction, parseJsonArray } from '../../utils/index.js';
+import { buildExplainInstruction } from '../../utils/index.js';
 import type { InferenceType } from '../../lang/inference-type.js';
 import type { TaskState } from '../../lang/task-state.js';
 import type { Step } from '../../core/step.js';
 import { BasePsm } from './base-psm.js';
+import { validateVerdictEntries } from './verdict-validation.js';
 
 export interface Hypothesis {
   name: string;
@@ -130,9 +131,17 @@ export class CausalCoveringPsm extends BasePsm {
     return output;
   }
 
-  /** Turns the `verify` step's LLM output into hypotheses. Default expects a JSON array. */
+  /**
+   * Turns the `verify` step's LLM output into hypotheses. Default expects a non-empty JSON array of
+   * `{name, status: "Confirmed" | "Refuted" | "Unverified", reason?}` with unique names, and
+   * rejects anything else so a malformed verdict cannot be mistaken for "Healthy".
+   */
   protected updateVerify(output: unknown, _state: TaskState): Hypothesis[] {
-    return parseJsonArray(output) as Hypothesis[];
+    return validateVerdictEntries(output, 'CausalCoveringPsm.updateVerify', 'status', [
+      'Confirmed',
+      'Refuted',
+      'Unverified',
+    ]) as unknown as Hypothesis[];
   }
 
   protected buildResult(hypotheses: Hypothesis[], _state: TaskState): DiagnosisResult {

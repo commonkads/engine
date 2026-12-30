@@ -506,3 +506,31 @@ describe('loadTaskFromTaskDefinition with the classification template', () => {
     assert.ok(config.psm instanceof ClassificationPsm);
   });
 });
+
+describe('loadTaskFromTaskDefinition import resolution', () => {
+  const def = {
+    name: 'classify',
+    goal: 'classify a case',
+    roles: { input: [], output: [] },
+    template: 'classification',
+    roleMappings: { ontology: 'shared::ont.md', categories: 'cats.md' },
+  };
+
+  it('keeps imported role mappings relative to the storage root, independent of cwd', () => {
+    const config = loadTaskFromTaskDefinition(def, 'domains/a', { shared: '../shared' });
+    assert.strictEqual(config.roleMappings?.ontology, 'domains/shared/ont.md');
+    assert.strictEqual(config.roleMappings?.categories, 'domains/a/cats.md');
+  });
+
+  it('rejects an import that escapes the storage root', () => {
+    assert.throws(
+      () => loadTaskFromTaskDefinition(def, 'a', { shared: '../../outside' }),
+      /escapes the storage root/,
+    );
+  });
+
+  it('leaves absolute model roots absolute', () => {
+    const config = loadTaskFromTaskDefinition(def, '/abs/domains/a', { shared: '../shared' });
+    assert.strictEqual(config.roleMappings?.ontology, '/abs/domains/shared/ont.md');
+  });
+});

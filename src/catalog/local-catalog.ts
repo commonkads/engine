@@ -1,4 +1,5 @@
 import type { TaskConfig } from '../core/task.js';
+import { FileNotFoundError } from '../core/errors.js';
 import { loadTaskFromTaskDefinition } from '../knowledge/psm-factory.js';
 import { CatalogError } from './catalog-error.js';
 import {
@@ -11,12 +12,12 @@ import type { ICatalog, ModelContent } from './i-catalog.js';
 import type { IStorageBackend } from './i-storage-backend.js';
 import type { Task } from '../lang/task.js';
 import { parseTaskDefinition } from './task-loader.js';
-
-const TASK_LAYER_DIR = 'task';
-const TASK_FILE_EXTENSION = '.yml';
+import { explicitTaskFiles, isConventionTaskFile, TASK_LAYER_DIR } from './task-discovery.js';
 
 interface TaskEntry {
   def: Task;
+  /** The task definition file this entry was loaded from. */
+  sourcePath: string;
   modelPath: string;
   imports: Record<string, string> | undefined;
 }
@@ -31,17 +32,14 @@ async function discoverTaskFiles(
   modelPath: string,
 ): Promise<string[]> {
   const normalised = withTrailingSlash(modelPath);
-  const explicitTask = model.layers?.task;
-  if (explicitTask !== undefined) {
-    const explicitPaths = Array.isArray(explicitTask) ? explicitTask : [explicitTask];
-    return explicitPaths.map((p) => `${normalised}${p}`);
+  const explicit = explicitTaskFiles(model);
+  if (explicit !== undefined) {
+    return explicit.map((p) => `${normalised}${p}`);
   }
 
   const taskPrefix = `${normalised}${TASK_LAYER_DIR}/`;
   const listed = await backend.list(taskPrefix);
-  return listed.filter(
-    (p) => p.endsWith(TASK_FILE_EXTENSION) && !p.slice(taskPrefix.length).includes('/'),
-  );
+  return listed.filter((p) => isConventionTaskFile(p.slice(taskPrefix.length)));
 }
 
 async function loadModelTasks(backend: IStorageBackend, entry: CatalogEntry): Promise<TaskEntry[]> {
@@ -50,7 +48,7 @@ async function loadModelTasks(backend: IStorageBackend, entry: CatalogEntry): Pr
   const tasks: TaskEntry[] = [];
   for (const taskPath of taskPaths) {
     const def = parseTaskDefinition(await backend.read(taskPath), taskPath);
-    tasks.push({ def, modelPath: entry.path, imports: model.imports });
+    tasks.push({ def, sourcePath: taskPath, modelPath: entry.path, imports: model.imports });
   }
   return tasks;
 }
@@ -70,6 +68,12 @@ export class LocalCatalog implements ICatalog {
     const tasks = new Map<string, TaskEntry>();
     for (const entry of domains) {
       for (const task of await loadModelTasks(backend, entry)) {
+        const existing = tasks.get(task.def.name);
+        if (existing) {
+          throw new CatalogError(
+            `Duplicate task name "${task.def.name}" in ${existing.sourcePath} and ${task.sourcePath}`,
+          );
+        }
         tasks.set(task.def.name, task);
       }
     }
@@ -86,7 +90,15 @@ export class LocalCatalog implements ICatalog {
 
   async getModel(id: string): Promise<ModelContent> {
     // Compatibility shim: id is treated as a file path until #19.
-    const { content, version } = await this.backend.readWithVersion(id);
-    return { content, version };
+    try {
+      const { content, version } = await this.backend.readWithVersion(id);
+      return { content, version };
+    } catch (error) {
+      // Surface a miss as CatalogError so CompositeCatalog falls through to the next child.
+      if (error instanceof FileNotFoundError) {
+        throw new CatalogError(`Model not found: ${id}`, { cause: error });
+      }
+      throw error;
+    }
   }
 }

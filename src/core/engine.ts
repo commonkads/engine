@@ -1,9 +1,12 @@
-import Ajv from 'ajv';
-
 import type { ModelContent } from '../catalog/i-catalog.js';
 import { parseJsonValue, unwrapExplanation } from '../utils/index.js';
 import type { RuntimeContext } from './context.js';
-import { TaskExecutionError, TaskInputValidationError } from './errors.js';
+import {
+  TaskExecutionError,
+  TaskInputValidationError,
+  TaskOutputValidationError,
+} from './errors.js';
+import { validateAgainstSchema } from './schema-validation.js';
 import { isDelegatingMethod } from './delegating-method.js';
 import type { InferenceProvider } from './inference-provider.js';
 import type { Method } from '../lang/method.js';
@@ -39,25 +42,32 @@ export class RuntimeEngine {
     options: ExecuteOptions = {},
   ): Promise<TOutput> {
     if (task.inputSchema !== undefined) {
-      const ajv = new Ajv.Ajv();
-      const valid = ajv.validate(task.inputSchema, input);
-      if (!valid) {
-        throw new TaskInputValidationError(ajv.errors ?? []);
+      const errors = validateAgainstSchema(task.inputSchema, input);
+      if (errors.length > 0) {
+        throw new TaskInputValidationError(errors);
       }
     }
 
+    let output: unknown;
     if (isDelegatingMethod(task.psm)) {
-      return (await task.psm.runDelegated(input, context, this, options.stage)) as TOutput;
+      output = await task.psm.runDelegated(input, context, this, options.stage);
+    } else {
+      const state = task.psm.initializeState(input);
+      let step = task.psm.getNextStep(state);
+      while (step !== null) {
+        await this.executeStep(task, state, step, context, options.stage);
+        step = task.psm.getNextStep(state);
+      }
+      output = task.psm.mapOutput(state);
     }
 
-    const state = task.psm.initializeState(input);
-    let step = task.psm.getNextStep(state);
-    while (step !== null) {
-      await this.executeStep(task, state, step, context, options.stage);
-      step = task.psm.getNextStep(state);
+    if (task.outputSchema !== undefined) {
+      const errors = validateAgainstSchema(task.outputSchema, output);
+      if (errors.length > 0) {
+        throw new TaskOutputValidationError(errors);
+      }
     }
-
-    return task.psm.mapOutput(state) as TOutput;
+    return output as TOutput;
   }
 
   private async executeStep(
@@ -69,10 +79,14 @@ export class RuntimeEngine {
   ): Promise<void> {
     const startedAt = Date.now();
     context.logger?.info(`Executing step: ${step.name}`);
+    const stageTag = stage ? { stage } : {};
+    let knowledgeRefs: KnowledgeRef[] = [];
 
     try {
       const inputs = this.resolveDynamicInputs(step, state);
-      const { knowledgeText, knowledgeRefs } = await this.fetchKnowledge(step, context, task);
+      const fetched = await this.fetchKnowledge(step, context, task);
+      const { knowledgeText } = fetched;
+      knowledgeRefs = fetched.knowledgeRefs;
 
       const output = step.deterministic
         ? knowledgeText
@@ -81,7 +95,6 @@ export class RuntimeEngine {
       task.psm.updateState(state, step.name, output);
       this.validateOutputs(step, state);
 
-      const stageTag = stage ? { stage } : {};
       context.auditLog?.push({
         step: step.name,
         deterministic: step.deterministic,
@@ -95,6 +108,22 @@ export class RuntimeEngine {
         ...stageTag,
       });
     } catch (error) {
+      // Record the failed step too, so the audit trail shows where a run stopped and why.
+      const message = error instanceof Error ? error.message : String(error);
+      context.auditLog?.push({
+        step: step.name,
+        deterministic: step.deterministic,
+        knowledgeRefs,
+        error: message,
+        ...stageTag,
+      });
+      context.timings?.push({
+        step: step.name,
+        startedAt,
+        durationMs: Date.now() - startedAt,
+        error: message,
+        ...stageTag,
+      });
       throw new TaskExecutionError(step.name, error);
     }
   }
@@ -140,7 +169,7 @@ export class RuntimeEngine {
           `Step '${step.name}' requires knowledge refs but no catalog is configured in RuntimeContext`,
         );
       }
-      const resolvedPaths = refs.map((role) => task.roleMappings?.[role] ?? role);
+      const resolvedPaths = refs.map((role) => resolveRolePath(role, step, task));
       refResults = await Promise.all(resolvedPaths.map((path) => catalog.getModel(path)));
     }
 
@@ -194,6 +223,23 @@ export class RuntimeEngine {
     }
     return result;
   }
+}
+
+/**
+ * Maps a step's knowledge role to the catalog id it is read from. A task that declares
+ * `roleMappings` must map every role its steps use; only a task with no mapping table at all falls
+ * back to using the role name itself as the id.
+ */
+function resolveRolePath(role: string, step: Step, task: TaskConfig): string {
+  if (task.roleMappings === undefined) {
+    return role;
+  }
+  if (!Object.hasOwn(task.roleMappings, role)) {
+    throw new Error(
+      `Step '${step.name}' needs role '${role}' but task '${task.name}' does not map it in role-mappings`,
+    );
+  }
+  return task.roleMappings[role];
 }
 
 /** Keys explanations by the stage path (root first) so same-named steps in different stages do not collide. */
