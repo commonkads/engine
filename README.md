@@ -48,6 +48,8 @@ layers. The engine is driven by inference and task knowledge layers.
   `obtain → specify → abstract → evaluate → conclude`). A new domain is
   onboarded by pointing a template at a new set of knowledge files, not by
   writing new orchestration code.
+- **Task chains** — run independent, reusable tasks in sequence, feeding each stage's output
+  into the next, with one shared audit log and timings tagged by stage.
 - **Swappable storage and inference providers** behind small interfaces
   (`ICatalog`, `IStorageBackend`, `InferenceProvider`) — a catalog resolves knowledge
   models from local filesystem or cloud storage, and any LLM handles the inference calls.

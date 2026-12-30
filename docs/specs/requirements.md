@@ -119,6 +119,16 @@ When `RuntimeContext.enableAuditLog` is `true`, the engine appends an `AuditLogE
 
 `registerProvider(type, builder)` registers a custom `InferenceProvider` builder keyed by type string. `buildInference({type, ...options})` looks up the registered builder and constructs the provider. The registry starts empty; callers must register providers at startup. Built-in types can be overridden.
 
+## REQ-12 — Task Chain
+
+`TaskChain` runs an ordered list of stages, `{ taskConfig, name?, mapOutput? }`, sequentially. Each stage runs through `RuntimeEngine.execute`; the chain adds no step logic of its own. A stage's output goes through its `mapOutput` (or is passed unchanged) to become the next stage's input; the last stage's output is the chain's result and its `mapOutput` is not applied. An empty stage list is rejected at construction. A stage's name defaults to `taskConfig.name`; duplicate names are allowed.
+
+One `RuntimeContext` spans all stages. When tagged by a chain, `AuditLogEntry` and `StepTiming` entries carry `stage` (`{ index, name, parent? }`, where `parent` is the enclosing stage of a nested chain), and `context.explanations` keys become `<stage path>/<step>`. Runs outside a chain are unchanged.
+
+A failing stage throws `ChainExecutionError`, a `TaskExecutionError` subclass with `stageIndex`, `stageName`, and `step` (the failing step, or empty when `mapOutput` threw). The engine's error is its `cause`. A throwing `mapOutput` counts as a failure of the stage that produced the output.
+
+A chain can be used wherever a PSM is accepted (`TaskChain.toTaskConfig(name)`): the engine detects a `DelegatingMethod` and calls its `runDelegated` instead of looping over steps. Parallel fan-out, branching, retry, and per-stage context overrides are out of scope.
+
 ## Out of Scope
 
 - Cloud provider implementations (see `@commonkads/provider-aws`, `@commonkads/provider-anthropic`, `@commonkads/provider-google`, `@commonkads/provider-openai`, `@commonkads/provider-ollama`)

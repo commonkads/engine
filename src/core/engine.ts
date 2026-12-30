@@ -4,16 +4,24 @@ import type { ModelContent } from '../catalog/i-catalog.js';
 import { parseJsonValue, unwrapExplanation } from '../utils/index.js';
 import type { RuntimeContext } from './context.js';
 import { TaskExecutionError, TaskInputValidationError } from './errors.js';
+import { isDelegatingMethod } from './delegating-method.js';
 import type { InferenceProvider } from './inference-provider.js';
 import type { Method } from '../lang/method.js';
 import type { KnowledgeRef } from './knowledge-ref.js';
 import type { Step } from './step.js';
+import type { StageTag } from './stage-tag.js';
 import type { TaskState } from '../lang/task-state.js';
 import type { TaskConfig } from './task.js';
 
 interface FetchedKnowledge {
   knowledgeText: string;
   knowledgeRefs: KnowledgeRef[];
+}
+
+/** Options for `RuntimeEngine.execute`; set by callers such as `TaskChain` that run a task as part of a larger flow. */
+export interface ExecuteOptions {
+  /** Tags audit and timing entries, and prefixes explanation keys, with the stage's path. */
+  stage?: StageTag;
 }
 
 /** Runs the Task Execution Loop described in REQ-2. */
@@ -28,6 +36,7 @@ export class RuntimeEngine {
     task: TaskConfig,
     input: TInput,
     context: RuntimeContext,
+    options: ExecuteOptions = {},
   ): Promise<TOutput> {
     if (task.inputSchema !== undefined) {
       const ajv = new Ajv.Ajv();
@@ -37,10 +46,14 @@ export class RuntimeEngine {
       }
     }
 
+    if (isDelegatingMethod(task.psm)) {
+      return (await task.psm.runDelegated(input, context, this, options.stage)) as TOutput;
+    }
+
     const state = task.psm.initializeState(input);
     let step = task.psm.getNextStep(state);
     while (step !== null) {
-      await this.executeStep(task, state, step, context);
+      await this.executeStep(task, state, step, context, options.stage);
       step = task.psm.getNextStep(state);
     }
 
@@ -52,6 +65,7 @@ export class RuntimeEngine {
     state: TaskState,
     step: Step,
     context: RuntimeContext,
+    stage: StageTag | undefined,
   ): Promise<void> {
     const startedAt = Date.now();
     context.logger?.info(`Executing step: ${step.name}`);
@@ -62,13 +76,24 @@ export class RuntimeEngine {
 
       const output = step.deterministic
         ? knowledgeText
-        : await this.infer(task.psm, state, step, knowledgeText, inputs, context);
+        : await this.infer(task.psm, state, step, knowledgeText, inputs, context, stage);
 
       task.psm.updateState(state, step.name, output);
       this.validateOutputs(step, state);
 
-      context.auditLog?.push({ step: step.name, deterministic: step.deterministic, knowledgeRefs });
-      context.timings?.push({ step: step.name, startedAt, durationMs: Date.now() - startedAt });
+      const stageTag = stage ? { stage } : {};
+      context.auditLog?.push({
+        step: step.name,
+        deterministic: step.deterministic,
+        knowledgeRefs,
+        ...stageTag,
+      });
+      context.timings?.push({
+        step: step.name,
+        startedAt,
+        durationMs: Date.now() - startedAt,
+        ...stageTag,
+      });
     } catch (error) {
       throw new TaskExecutionError(step.name, error);
     }
@@ -142,6 +167,7 @@ export class RuntimeEngine {
     knowledgeText: string,
     inputs: Record<string, unknown>,
     context: RuntimeContext,
+    stage: StageTag | undefined,
   ): Promise<unknown> {
     const prompt = psm.buildPrompt(step, state, knowledgeText, context.explain, inputs);
     const id = step.id ?? 'default';
@@ -158,11 +184,24 @@ export class RuntimeEngine {
 
     const { result, explanation } = unwrapExplanation(parsed);
     if (explanation !== undefined) {
-      context.explanations[step.name] = explanation;
-      context.logger?.info(`[${step.name}] ${explanation}`);
+      const key = explanationKey(step.name, stage);
+      context.explanations[key] = explanation;
+      context.logger?.info(`[${key}] ${explanation}`);
     }
     return result;
   }
+}
+
+/** Keys explanations by the stage path (root first) so same-named steps in different stages do not collide. */
+function explanationKey(stepName: string, stage: StageTag | undefined): string {
+  if (!stage) {
+    return stepName;
+  }
+  const path: string[] = [];
+  for (let current: StageTag | undefined = stage; current; current = current.parent) {
+    path.unshift(current.name);
+  }
+  return [...path, stepName].join('/');
 }
 
 function isInferenceProvider(

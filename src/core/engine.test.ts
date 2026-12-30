@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { RuntimeContext } from './context.js';
 import { RuntimeEngine } from './engine.js';
 import { TaskExecutionError, TaskInputValidationError } from './errors.js';
+import type { DelegatingMethod } from './delegating-method.js';
+import type { StageTag } from './stage-tag.js';
 import type { ICatalog, ModelContent } from '../catalog/i-catalog.js';
 import type {
   InferenceProvider,
@@ -604,5 +606,141 @@ describe('RuntimeEngine — output role validation', () => {
     );
 
     assert.strictEqual(caught, undefined);
+  });
+});
+
+describe('RuntimeEngine — stage tagging', () => {
+  const diagStage: StageTag = { index: 1, name: 'diag' };
+
+  it('puts the stage on every audit and timing entry when a stage is given', async () => {
+    const { engine, catalog } = buildEngine(async () => JSON.stringify({ ok: true }));
+    const context = new RuntimeContext({ enableAuditLog: true, enableTimings: true, catalog });
+
+    await engine.execute({ name: 'fake', psm: new FakePsm() }, {}, context, { stage: diagStage });
+
+    assert.deepStrictEqual(
+      context.auditLog?.map((entry) => entry.stage),
+      [diagStage, diagStage],
+    );
+    assert.deepStrictEqual(
+      context.timings?.map((timing) => timing.stage),
+      [diagStage, diagStage],
+    );
+  });
+
+  it('keys explanations by the stage name and step name', async () => {
+    const { engine, catalog } = buildEngine(async () =>
+      JSON.stringify({ result: { ok: true }, _explanation: 'because' }),
+    );
+    const context = new RuntimeContext({ explain: true, catalog });
+
+    await engine.execute({ name: 'fake', psm: new FakePsm() }, {}, context, { stage: diagStage });
+
+    assert.strictEqual(context.explanations['diag/llm'], 'because');
+  });
+
+  it('keys explanations by the full stage path from the root parent', async () => {
+    const { engine, catalog } = buildEngine(async () =>
+      JSON.stringify({ result: { ok: true }, _explanation: 'because' }),
+    );
+    const context = new RuntimeContext({ explain: true, catalog });
+    const nestedStage: StageTag = { ...diagStage, parent: { index: 0, name: 'outer' } };
+
+    await engine.execute({ name: 'fake', psm: new FakePsm() }, {}, context, {
+      stage: nestedStage,
+    });
+
+    assert.strictEqual(context.explanations['outer/diag/llm'], 'because');
+  });
+
+  it('leaves entries without a stage property and keeps explanation keys unchanged when no options are given', async () => {
+    const { engine, catalog } = buildEngine(async () =>
+      JSON.stringify({ result: { ok: true }, _explanation: 'because' }),
+    );
+    const context = new RuntimeContext({
+      explain: true,
+      enableAuditLog: true,
+      enableTimings: true,
+      catalog,
+    });
+
+    await engine.execute({ name: 'fake', psm: new FakePsm() }, {}, context);
+
+    assert.ok(context.auditLog?.every((entry) => !('stage' in entry)));
+    assert.ok(context.timings?.every((timing) => !('stage' in timing)));
+    assert.strictEqual(context.explanations.llm, 'because');
+  });
+});
+
+/** Delegating PSM whose runDelegated behavior is supplied per test. */
+class FakeDelegatingPsm implements DelegatingMethod {
+  readonly calls: unknown[][] = [];
+
+  constructor(private readonly run: () => Promise<unknown>) {}
+
+  runDelegated(
+    input: unknown,
+    context: RuntimeContext,
+    engine: RuntimeEngine,
+    stage?: StageTag,
+  ): Promise<unknown> {
+    this.calls.push([input, context, engine, stage]);
+    return this.run();
+  }
+
+  initializeState(): TaskState {
+    throw new Error('not used when delegating');
+  }
+
+  getNextStep(): Step | null {
+    throw new Error('not used when delegating');
+  }
+
+  buildPrompt(): string {
+    throw new Error('not used when delegating');
+  }
+
+  updateState(): void {
+    throw new Error('not used when delegating');
+  }
+
+  mapOutput(): unknown {
+    throw new Error('not used when delegating');
+  }
+}
+
+describe('RuntimeEngine — delegating methods', () => {
+  it('calls runDelegated with the input, context, engine, and stage', async () => {
+    const engine = new RuntimeEngine({ infer: async () => JSON.stringify({}) });
+    const psm = new FakeDelegatingPsm(async () => 'done');
+    const context = new RuntimeContext();
+    const stage: StageTag = { index: 0, name: 'first' };
+
+    await engine.execute({ name: 'delegated', psm }, { x: 1 }, context, { stage });
+
+    assert.deepStrictEqual(psm.calls, [[{ x: 1 }, context, engine, stage]]);
+  });
+
+  it('returns the value produced by runDelegated', async () => {
+    const engine = new RuntimeEngine({ infer: async () => JSON.stringify({}) });
+    const psm = new FakeDelegatingPsm(async () => ({ answer: 42 }));
+
+    const result = await engine.execute({ name: 'delegated', psm }, {}, new RuntimeContext());
+
+    assert.deepStrictEqual(result, { answer: 42 });
+  });
+
+  it('propagates a rejection from runDelegated without wrapping it in TaskExecutionError', async () => {
+    const engine = new RuntimeEngine({ infer: async () => JSON.stringify({}) });
+    const failure = new Error('delegate failed');
+    const psm = new FakeDelegatingPsm(async () => {
+      throw failure;
+    });
+
+    const caught = await captureError(
+      engine.execute({ name: 'delegated', psm }, {}, new RuntimeContext()),
+    );
+
+    assert.strictEqual(caught, failure);
   });
 });

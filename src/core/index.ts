@@ -1,11 +1,15 @@
 export type * from './audit-log-entry.js';
+export type * from './delegating-method.js';
 export type * from './file-content.js';
 export type * from './inference-options.js';
 export type * from './inference-provider.js';
 export type * from './knowledge-ref.js';
 export type * from './step.js';
+export type * from './stage-tag.js';
 export type * from './step-timing.js';
 export type * from './task.js';
 export * from './errors.js';
 export * from './context.js';
 export * from './engine.js';
+export { isDelegatingMethod } from './delegating-method.js';
+export * from './task-chain.js';
